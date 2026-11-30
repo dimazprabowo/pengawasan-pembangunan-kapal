@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Models\CctvCamera;
+use App\Models\CctvConfiguration;
 use App\Models\Chat;
 use App\Models\ChatMessage;
 use App\Models\Cuaca;
@@ -27,6 +29,8 @@ use App\Models\RapatJenis;
 use App\Models\SystemConfiguration;
 use App\Models\User;
 use App\Models\VendorLingkup;
+use App\Policies\CctvCameraPolicy;
+use App\Policies\CctvConfigurationPolicy;
 use App\Policies\ChatPolicy;
 use App\Policies\CuacaPolicy;
 use App\Policies\DashboardPolicy;
@@ -70,6 +74,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Register Policies
+        Gate::policy(CctvConfiguration::class, CctvConfigurationPolicy::class);
+        Gate::policy(CctvCamera::class, CctvCameraPolicy::class);
         Gate::policy(User::class, UserPolicy::class);
         Gate::policy(Owner::class, OwnerPolicy::class);
         Gate::policy(SystemConfiguration::class, SystemConfigurationPolicy::class);

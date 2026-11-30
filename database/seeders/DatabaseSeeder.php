@@ -23,6 +23,7 @@ class DatabaseSeeder extends Seeder
             CuacaSeeder::class,
             SystemConfigurationSeeder::class,
             UserSeeder::class,
+            CctvSeeder::class,
             LaporanHarianSeeder::class,
             LaporanMingguanSeeder::class,
             LaporanBulananSeeder::class,

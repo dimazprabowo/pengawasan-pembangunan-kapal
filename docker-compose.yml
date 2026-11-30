@@ -30,6 +30,11 @@ x-app-common: &app-common
     # container itu sendiri, bukan service reverb. Browser tetap pakai
     # VITE_REVERB_HOST (localhost/domain) yang di-bake saat build.
     REVERB_BROADCAST_HOST: ${REVERB_BROADCAST_HOST:-reverb}
+    # Gateway media untuk kamera non-EZVIZ. api_url internal antar-container;
+    # hls_url dimuat browser — di produksi isi host/domain yang dapat diakses
+    # pemirsa, bukan nama service.
+    MEDIAMTX_API_URL: ${MEDIAMTX_API_URL:-http://mediamtx:9997}
+    MEDIAMTX_HLS_URL: ${MEDIAMTX_HLS_URL:-http://localhost:8888}
   volumes:
     # storage/app: lampiran, template per data kapal, docx hasil generate.
     # Named volume di-seed dari isi image saat pertama dibuat (template
@@ -108,6 +113,20 @@ services:
       - php
       - artisan
       - schedule:work
+
+  # Gateway RTSP -> HLS untuk kamera non-EZVIZ (Hikvision dsb).
+  mediamtx:
+    image: bluenviron/mediamtx:1
+    restart: unless-stopped
+    volumes:
+      - ./docker/mediamtx.yml:/mediamtx.yml:ro
+    ports:
+      # HLS untuk browser. API :9997 sengaja tidak dipublish — hanya dapat
+      # dijangkau service lain di jaringan simpro.
+      - "${MEDIAMTX_HLS_PORT:-8888}:8888"
+      - "${MEDIAMTX_RTSP_PORT:-8554}:8554"
+    networks:
+      - simpro
 
 volumes:
   storage_app:

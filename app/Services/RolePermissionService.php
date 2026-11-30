@@ -154,6 +154,11 @@ class RolePermissionService
                 ['name' => 'cuaca_export_excel', 'label' => 'Export Excel Cuaca'],
                 ['name' => 'cuaca_export_pdf',   'label' => 'Export PDF Cuaca'],
             ],
+            'CCTV' => [
+                ['name' => 'cctv_view', 'label' => 'Lihat Pengaturan CCTV'],
+                ['name' => 'cctv_update', 'label' => 'Kelola Koneksi dan Kamera'],
+                ['name' => 'cctv_watch', 'label' => 'Tonton CCTV Dashboard'],
+            ],
             'Konfigurasi System' => [
                 ['name' => 'configuration_view',         'label' => 'Lihat Konfigurasi'],
                 ['name' => 'configuration_update',       'label' => 'Edit Konfigurasi'],

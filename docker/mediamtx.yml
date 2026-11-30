@@ -1,0 +1,20 @@
+# ============================================================================
+# MediaMTX — gateway RTSP -> HLS untuk kamera non-EZVIZ (Hikvision, dll).
+#
+# Aplikasi mendaftarkan path lewat API (POST /v3/config/paths/add) dengan
+# sourceOnDemand: sumber RTSP baru ditarik saat ada pemirsa, dan berhenti
+# otomatis ketika tidak ada yang menonton.
+# - API (:9997)  : internal saja, dipanggil service app — JANGAN dipublish.
+# - HLS (:8888)  : dipublish agar browser dapat memuat index.m3u8.
+# ============================================================================
+
+api: yes
+apiAddress: :9997
+
+hls: yes
+hlsAddress: :8888
+hlsVariant: mpegts
+
+paths:
+  all_others:
+    sourceOnDemand: yes

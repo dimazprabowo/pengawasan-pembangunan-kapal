@@ -17,6 +17,8 @@ use App\Livewire\LaporanMingguan\LaporanMingguanShow;
 use App\Livewire\MasterData\DataKapalForm;
 use App\Livewire\MasterData\DataProyekManagement;
 use App\Livewire\Pages\Dashboard;
+use App\Livewire\Settings\CctvProjectIndex;
+use App\Livewire\Settings\CctvSettings;
 use App\Models\LaporanLampiran;
 use App\Models\LaporanNcForm;
 use App\Models\LaporanNcFoto;
@@ -219,6 +221,8 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
 
     // Settings Routes - each route checks its own permission
     Route::prefix('settings')->name('settings.')->group(function () {
+        Route::get('/cctv', CctvProjectIndex::class)->middleware('can:cctv_view')->name('cctv');
+        Route::get('/cctv/{dataKapal}', CctvSettings::class)->middleware('can:cctv_view')->name('cctv.project');
         Route::get('/system', function () {
             return view('settings.system');
         })->middleware('can:configuration_view')->name('system');

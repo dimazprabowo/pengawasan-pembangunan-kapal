@@ -5,7 +5,7 @@
     <div class="xl:col-span-7 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden">
         <div class="px-5 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between gap-3">
             <div>
-                <h3 class="text-base font-semibold text-gray-900 dark:text-white">Progres Kurva-S per Kapal</h3>
+                <h3 class="text-base font-semibold text-gray-900 dark:text-white">Progres Proyek</h3>
                 <p class="text-xs text-gray-500 dark:text-gray-400">Deviasi terburuk ditampilkan paling atas. Klik baris untuk melihat grafik.</p>
             </div>
             <span class="inline-block shrink-0 rounded-full text-center bg-blue-50 dark:bg-blue-900/20 px-2.5 py-1 text-xs font-semibold text-blue-700 dark:text-blue-300">{{ $kurvaSKapal->count() }} kapal</span>

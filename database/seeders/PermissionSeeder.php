@@ -107,6 +107,9 @@ class PermissionSeeder extends Seeder
             'cuaca_export_pdf',
 
             // Konfigurasi System
+            'cctv_view',
+            'cctv_update',
+            'cctv_watch',
             'configuration_view',
             'configuration_update',
             'configuration_export_excel',

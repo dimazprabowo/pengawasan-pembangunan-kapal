@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Traits;
 
+use App\Models\CctvConfiguration;
 use App\Models\Chat;
 use App\Models\Cuaca;
 use App\Models\DataKapal;
@@ -164,6 +165,9 @@ trait HasMenuItems
 
         // Pengaturan
         $settingsChildren = [];
+        if (Gate::allows('viewAny', CctvConfiguration::class)) {
+            $settingsChildren[] = ['name' => 'CCTV', 'route' => 'settings.cctv', 'active' => $req->routeIs('settings.cctv')];
+        }
         if ($perms['configuration_view']) {
             $settingsChildren[] = [
                 'name' => 'Konfigurasi System',

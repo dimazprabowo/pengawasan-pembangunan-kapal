@@ -1,6 +1,7 @@
 import './bootstrap';
 import './alpine-stores';
 import './maps';
+import './cctv';
 import flatpickr from 'flatpickr';
 import 'flatpickr/dist/flatpickr.min.css';
 

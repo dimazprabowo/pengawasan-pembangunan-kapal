@@ -348,7 +348,7 @@ class DashboardGalanganMapTest extends TestCase
 
         // Scope owner: hanya kapalA yang punya jadwal; kapalB (owner lain) tidak tampil.
         Livewire::test(Dashboard::class)
-            ->assertSee('Progres Kurva-S per Kapal')
+            ->assertSee('Progres Proyek')
             ->assertSee('Kapal Alfa')
             ->assertDontSee('Kapal Beta')
             ->assertViewHas('kurvaSKapal', fn ($rows) => $rows->pluck('id')->all() === [$this->kapalA->id])

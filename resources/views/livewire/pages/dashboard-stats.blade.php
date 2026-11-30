@@ -404,10 +404,17 @@
                 <div class="flex flex-col items-center justify-center py-16 px-6 text-center">
                     <svg class="w-16 h-16 text-blue-200 dark:text-blue-900/50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6M7 3h7l4 4v14H6V3z"/></svg>
                     <p class="mt-3 text-sm font-medium text-gray-700 dark:text-gray-200">Pilih kapal untuk melihat laporan</p>
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400 max-w-xs">Klik salah satu kapal pada tabel Progres Kurva-S untuk melihat laporan PDF terilisnya.</p>
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400 max-w-xs">Klik salah satu kapal pada tabel Progres Proyek untuk melihat laporan PDF terilisnya.</p>
                 </div>
             @endif
         </section>
+    @endcan
+
+    @can('watch', \App\Models\CctvConfiguration::class)
+        <div class="relative">
+            <livewire:pages.dashboard-cctv :data-kapal-id="$selectedKurvaSkapal?->id" :key="'dashboard-cctv-'.($selectedKurvaSkapal?->id ?? 'none')" />
+            <svg wire:loading wire:target="selectKurvaSkapal" class="absolute right-6 top-6 z-10 animate-spin w-5 h-5 text-blue-600 dark:text-blue-400" role="status" aria-label="Memuat CCTV proyek" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" /><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>
+        </div>
     @endcan
 
     {{-- Aktivitas terbaru + aksi cepat --}}

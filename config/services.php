@@ -14,6 +14,12 @@ return [
     |
     */
 
+    'mediamtx' => [
+        // API internal (dipanggil server) vs HLS publik (dimuat browser hls.js).
+        'api_url' => env('MEDIAMTX_API_URL'),
+        'hls_url' => env('MEDIAMTX_HLS_URL'),
+    ],
+
     'poppler' => [
         'pdftoppm' => env('PDFTOPPM_BINARY', 'pdftoppm'),
         'pdfinfo' => env('PDFINFO_BINARY', 'pdfinfo'),
