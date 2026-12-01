@@ -263,6 +263,24 @@ class CctvTest extends TestCase
     }
 
     #[Test]
+    public function uji_koneksi_memakai_kredensial_form_tanpa_menyimpan(): void
+    {
+        $this->manager();
+        $kapal = DataKapal::create(['nama' => 'Kapal Probe', 'status' => 'active']);
+        Http::fake([
+            'https://open.ezvizlife.com/api/lapp/token/get' => Http::response(['code' => '200', 'data' => ['accessToken' => 'probe-token', 'expireTime' => (time() + 3600) * 1000, 'areaDomain' => 'https://isgpopen.ezvizlife.com']]),
+        ]);
+        Livewire::test(CctvSettings::class, ['dataKapal' => $kapal])
+            ->set('app_key', 'formappkey')->set('app_secret', 'formsecret')
+            ->call('testConnection')->assertHasNoErrors()->assertDispatched('notify');
+        Http::assertSent(fn ($request) => $request['appKey'] === 'formappkey' && $request['appSecret'] === 'formsecret');
+        $this->assertDatabaseCount('cctv_configurations', 0);
+        Livewire::test(CctvSettings::class, ['dataKapal' => $kapal])
+            ->set('app_key', 'formappkey')->call('testConnection')->assertHasErrors(['app_secret']);
+        Http::assertSentCount(1);
+    }
+
+    #[Test]
     public function kamera_dapat_disimpan_diedit_dan_dihapus_dengan_konfirmasi(): void
     {
         $this->manager();

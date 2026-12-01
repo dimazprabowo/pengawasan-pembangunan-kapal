@@ -46,7 +46,25 @@ class EzvizService
         if ($cached = Cache::get($key)) {
             return json_decode(Crypt::decryptString($cached), true, 512, JSON_THROW_ON_ERROR);
         }
-        $response = $this->post(self::AUTH_URL, 'token/get', ['appKey' => $config->app_key, 'appSecret' => $config->app_secret]);
+        [$data, $domain] = $this->requestToken($config->app_key, $config->app_secret);
+        $ttl = min(3600, (int) floor(((int) ($data['expireTime'] ?? 0)) / 1000 - time() - 60));
+        if ($ttl <= 0) {
+            throw new DomainException('Token EZVIZ sudah kedaluwarsa. Periksa waktu server.');
+        }
+        $token = ['token' => $data['accessToken'], 'domain' => $domain];
+        Cache::put($key, Crypt::encryptString(json_encode($token, JSON_THROW_ON_ERROR)), $ttl);
+
+        return $token;
+    }
+
+    public function probeCredentials(string $appKey, string $appSecret): void
+    {
+        $this->requestToken($appKey, $appSecret);
+    }
+
+    private function requestToken(string $appKey, string $appSecret): array
+    {
+        $response = $this->post(self::AUTH_URL, 'token/get', ['appKey' => $appKey, 'appSecret' => $appSecret]);
         $data = $response['data'] ?? null;
         if (! in_array($response['code'] ?? null, ['200', 200], true) || ! is_array($data)
             || ! is_string($data['accessToken'] ?? null) || $data['accessToken'] === ''
@@ -57,14 +75,8 @@ class EzvizService
         if (! in_array($domain, array_map(fn ($host) => 'https://'.$host, self::API_HOSTS), true)) {
             throw new DomainException('Region akun EZVIZ tidak dikenali. Kredensial tidak diteruskan.');
         }
-        $ttl = min(3600, (int) floor(((int) ($data['expireTime'] ?? 0)) / 1000 - time() - 60));
-        if ($ttl <= 0) {
-            throw new DomainException('Token EZVIZ sudah kedaluwarsa. Periksa waktu server.');
-        }
-        $token = ['token' => $data['accessToken'], 'domain' => $domain];
-        Cache::put($key, Crypt::encryptString(json_encode($token, JSON_THROW_ON_ERROR)), $ttl);
 
-        return $token;
+        return [$data, $domain];
     }
 
     public function liveUrl(CctvCamera $camera): string

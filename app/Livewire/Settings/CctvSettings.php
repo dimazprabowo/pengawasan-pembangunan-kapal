@@ -129,6 +129,14 @@ class CctvSettings extends Component
     {
         $this->authorize('update', [CctvConfiguration::class, $this->dataKapal]);
         $this->runAction(function () use ($service, $ezviz) {
+            if (filled($this->app_key) || filled($this->app_secret)) {
+                $this->validateOnly('app_key', ['app_key' => ['required', 'string', 'max:255', 'alpha_num:ascii']]);
+                $this->validateOnly('app_secret', ['app_secret' => ['required', 'string', 'max:255', 'alpha_num:ascii']]);
+                $ezviz->probeCredentials($this->app_key, $this->app_secret);
+                $this->notifySuccess('Kredensial EZVIZ yang diisi berhasil terautentikasi.');
+
+                return;
+            }
             $config = $service->configuration($this->dataKapal->id);
             if (! $config?->hasCredentials()) {
                 throw new \DomainException('Isi AppKey dan Secret pada form kamera terlebih dahulu.');

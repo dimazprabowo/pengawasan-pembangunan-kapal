@@ -1,4 +1,4 @@
-# Client App — Boilerplate Application
+# SIMPRO — Pengawasan Pembangunan Kapal
 
 <p align="center">
   <img src="https://img.shields.io/badge/Laravel-13.x-red?style=for-the-badge&logo=laravel" alt="Laravel">
@@ -8,99 +8,102 @@
 </p>
 
 <p align="center">
-  <strong>Laravel Boilerplate Application dengan SSO Integration</strong><br>
-  OAuth 2.0 Client • RBAC • User Management • System Configuration
+  <strong>Aplikasi monitoring progres pembangunan kapal di galangan</strong><br>
+  Laporan Harian/Mingguan/Bulanan • Kurva-S • Data Proyek • CCTV • Chat Realtime • RBAC • SSO-ready
 </p>
+
+Aplikasi ini dibangun di atas template **client-app** (boilerplate SSO/RBAC Laravel + Livewire).
 
 ---
 
 ## 📋 Daftar Isi
 
-1. [Tentang Client App](#-tentang-client-app)
+1. [Tentang Aplikasi](#-tentang-aplikasi)
 2. [Fitur Utama](#-fitur-utama)
 3. [Tech Stack](#-tech-stack)
 4. [Instalasi](#-instalasi)
 5. [Konfigurasi](#-konfigurasi)
-6. [IS_USING_SSO Feature](#-is_using_sso-feature)
+6. [Mode SSO (IS_USING_SSO)](#-mode-sso-is_using_sso)
 7. [Database Schema](#-database-schema)
 8. [Permissions & Roles](#-permissions--roles)
-9. [SSO Integration](#-sso-integration)
+9. [CCTV & MediaMTX](#-cctv--mediamtx)
 10. [Development](#-development)
 11. [Production Deployment](#-production-deployment)
 12. [Troubleshooting](#-troubleshooting)
 
 ---
 
-## 🎯 Tentang Client App
+## 🎯 Tentang Aplikasi
 
-Client App adalah aplikasi Laravel boilerplate yang dapat berfungsi sebagai:
+SIMPRO memonitor progres pembangunan kapal di galangan melalui:
 
-- **OAuth 2.0 Client** — Terintegrasi dengan SSO Server untuk centralized authentication
-- **Standalone Application** — Dapat berjalan mandiri tanpa SSO (mode standalone)
-- **Boilerplate Template** — Template siap pakai dengan fitur-fitur umum yang dibutuhkan
+- **Laporan Harian** — aktivitas, personel, peralatan, consumable, dan lampiran foto/dokumen.
+- **Laporan Mingguan** — progres per work group dengan lampiran dokumen harian utuh (altChunk).
+- **Laporan Bulanan** — konsolidasi bulanan termasuk lembar pengesahan dan lampiran NC.
+- **Kurva-S** — perbandingan rencana vs realisasi progress per data kapal.
+- **Data Proyek** — register Drawing, Vendor, Material, Pengujian, Rapat, dan Penandatangan per kapal.
+- **Laporan NC** — Non Conformance Report dengan foto dan form NC bertanda tangan.
+- **CCTV** — pantauan kamera proyek (EZVIZ cloud HLS & RTSP via gateway MediaMTX).
 
-Aplikasi ini mendukung **dual mode operation**:
-- **SSO Mode** (`IS_USING_SSO=true`) — Login via SSO Server + local login
-- **Standalone Mode** (`IS_USING_SSO=false`) — Hanya local login, tanpa SSO
+Seluruh dokumen laporan dapat diekspor ke **Excel, PDF, dan Word (.docx)** — generate dokumen berjalan async via queue worker.
+
+Aplikasi mendukung **dual mode operation**:
+
+- **SSO Mode** (`IS_USING_SSO=true`) — login via SSO Server + local login
+- **Standalone Mode** (`IS_USING_SSO=false`) — hanya local login, tanpa SSO
 
 ---
 
 ## ✨ Fitur Utama
 
-### Authentication & Authorization
-- ✅ **Dual Login Mode** — SSO login + local login (configurable)
-- ✅ Login dengan email & password
-- ✅ Register new account
-- ✅ Forgot password & reset via email
-- ✅ Email verification
-- ✅ Google reCAPTCHA v2 protection (configurable via RECAPTCHA_ENABLED)
-- ✅ Session management
+### Dashboard
+- ✅ Statistik proyek, panel Kurva-S (rencana vs realisasi), dan panel CCTV per data kapal
+- ✅ Pusat Dokumen/PDF terilis dan ringkasan deviasi progres
 
-### SSO Integration (Optional)
-- ✅ OAuth 2.0 Authorization Code Flow
-- ✅ Auto-sync user dari SSO Server
-- ✅ API endpoints untuk SSO sync
-- ✅ Direct DB sync support
-- ✅ Conditional SSO UI (show/hide based on config)
+### Manajemen Laporan
+- ✅ **Laporan Harian** — aktivitas, personel, peralatan, consumable, lampiran (crop + WebP, async)
+- ✅ **Laporan Mingguan** — progres per work group, lampiran laporan eksternal + docx harian utuh
+- ✅ **Laporan Bulanan** — konsolidasi + lembar pengesahan + lampiran docx mingguan & NC
+- ✅ **Laporan NC** — foto NC + scan form NC bertanda tangan, tracking Open/Close
+- ✅ Export Excel (maatwebsite), PDF (dompdf), Word .docx (phpword) — digenerate async via queue
+- ✅ Preview & download lampiran, permission terpisah per aksi
 
-### User Management
-- ✅ CRUD users dengan Livewire
-- ✅ Assign multiple roles per user
-- ✅ Toggle active/inactive status
-- ✅ Profile management
-- ✅ Password change
-- ✅ Email change with verification
+### Kurva-S
+- ✅ Work group per data kapal, rencana vs realisasi bobot
+- ✅ Import/upload & download template Excel
+- ✅ Chart deviasi di dashboard
 
-### Role & Permission Management
-- ✅ CRUD roles & permissions
-- ✅ Permission-based access control
-- ✅ Super admin bypass
-- ✅ Dynamic sidebar based on permissions
+### Data Proyek (per data kapal)
+- ✅ Register Drawing (dengan riwayat revisi), Vendor, Material, Pengujian, Rapat — pola Excel-like draft per baris
+- ✅ Lampiran multi-file pada Rapat & Pengujian (async, gambar WebP / PDF byte-identical)
+- ✅ Katalog dinamis: Jenis/Status Drawing, Kategori/Status Material, Lingkup Vendor, Status Pengujian, Jenis Rapat
+- ✅ Penandatangan laporan bulanan per kapal
 
 ### Master Data
-- ✅ Owner management (CRUD)
-- ✅ Excel export/import
-- ✅ PDF export
-- ✅ Soft deletes
-- ✅ Route model binding dengan owner code
+- ✅ Owner (perusahaan), Data Proyek (data kapal), Galangan, Kelembaban, Cuaca
+- ✅ Export/import Excel & export PDF, sorting + filter server-side
 
-### System Configuration
-- ✅ Key-value configuration management
-- ✅ UI-based config editor
-- ✅ Runtime config override
-- ✅ App name, timezone, etc.
+### CCTV
+- ✅ Vendor EZVIZ (akun cloud, HLS sementara 300 detik, token tidak pernah ke browser)
+- ✅ Vendor non-EZVIZ (RTSP) via gateway MediaMTX → HLS
+- ✅ Kredensial per proyek tersimpan terenkripsi, uji koneksi sebelum simpan
+- ✅ Panel nonton di dashboard + pengaturan kamera per proyek
 
-### Communication Features
-- ✅ Real-time chat (Laravel Reverb)
-- ✅ Notification system
-- ✅ WebSocket support
+### Komunikasi & Notifikasi
+- ✅ Chat realtime (Laravel Reverb + Echo), badge unread di menu
+- ✅ Notifikasi sistem + kirim notifikasi broadcast
 
-### UI/UX
-- ✅ Dark mode support
-- ✅ Responsive design
-- ✅ Custom error pages (400-504)
-- ✅ Loading states & animations
-- ✅ Toast notifications
+### Pengaturan
+- ✅ Manajemen user (termasuk impersonate), roles & permissions
+- ✅ Konfigurasi system (key-value), pengaturan CCTV
+- ✅ Audit log aksi penting (spatie/activitylog)
+
+### Authentication & Authorization
+- ✅ Dual login mode: SSO (OAuth 2.0) + local login
+- ✅ Register, forgot/reset password, email verification
+- ✅ reCAPTCHA v2 opsional (`RECAPTCHA_ENABLED`)
+- ✅ RBAC permission-first (`{entity}_{action}`), super admin bypass
+- ✅ Route model binding ID terenkripsi (anti-IDOR) pada entity yang tampil di URL
 
 ---
 
@@ -112,15 +115,16 @@ Aplikasi ini mendukung **dual mode operation**:
 | PHP | PHP | 8.5+ |
 | UI Framework | Livewire | 4.x |
 | RBAC | Spatie Permission | 6.x |
-| Database | PostgreSQL / MySQL / SQLite | 17 / 8 / - |
+| Audit Log | Spatie Activity Log | 4.x |
+| Database | PostgreSQL (default `db_pengawasan_ptk`) | 17 |
 | CSS | TailwindCSS | 3.x |
-| JS | Alpine.js | 3.x |
+| JS | Alpine.js + flatpickr + hls.js | - |
 | WebSocket | Laravel Reverb | 1.x |
-| PDF | DomPDF | 3.x |
+| PDF | DomPDF + Poppler (render lampiran) | 3.x |
 | Excel | Maatwebsite Excel | 4.x |
 | Word | PHPWord | 1.x |
-| Image | Intervention Image | 3.x |
-| Activity Log | Spatie Activity Log | 4.x |
+| Image | Intervention Image (crop → WebP) | 3.x |
+| Video Gateway | MediaMTX (RTSP → HLS) | - |
 | Testing | PHPUnit | 12.x |
 | Security | reCAPTCHA v2 | - |
 
@@ -130,18 +134,18 @@ Aplikasi ini mendukung **dual mode operation**:
 
 ### Prasyarat
 
-- PHP 8.5 atau lebih tinggi
-- Composer 2.x
+- PHP 8.5+, Composer 2.x
 - Node.js 18+ & npm
-- PostgreSQL 17 atau MySQL 8 atau SQLite
-- Git
+- PostgreSQL 17 (atau MySQL 8 / SQLite untuk testing)
+- Poppler (`pdfinfo`/`pdftoppm`/`pdftotext`/`pdfseparate`/`pdfunite`) — untuk render halaman lampiran PDF
+- MediaMTX — opsional, hanya bila memakai kamera RTSP non-EZVIZ
 
 ### Langkah Instalasi
 
 ```bash
-# 1. Clone repository (jika dari git)
+# 1. Clone repository
 git clone <repository-url>
-cd client-app
+cd pengawasan-pembangunan-kapal
 
 # 2. Install dependencies
 composer install
@@ -151,8 +155,7 @@ npm install
 cp .env.example .env
 php artisan key:generate
 
-# 4. Konfigurasi database di .env
-# Edit .env sesuai kebutuhan (lihat section Konfigurasi)
+# 4. Konfigurasi database & variabel lain di .env (lihat section Konfigurasi)
 
 # 5. Migrate & seed database
 php artisan migrate:fresh --seed
@@ -160,21 +163,16 @@ php artisan migrate:fresh --seed
 # 6. Build assets
 npm run build
 
-# 7. Jalankan server (buka terminal terpisah untuk masing-masing)
-# Terminal 1: Laravel server
-php artisan serve --port=8999
-
-# Terminal 2: Queue worker (untuk background jobs)
-php artisan queue:work
-
-# Terminal 3: Reverb WebSocket server (untuk real-time chat)
-php artisan reverb:start
+# 7. Jalankan server (masing-masing di terminal terpisah)
+php artisan serve --port=8000   # Terminal 1: app server
+php artisan queue:work          # Terminal 2: queue worker (lampiran & generate dokumen)
+php artisan reverb:start        # Terminal 3: WebSocket (chat & notifikasi)
 ```
 
-> **Catatan:** 
-> - Jika menggunakan SSO, pastikan SSO Server sudah running dan kredensial OAuth sudah dikonfigurasi di `.env`.
-> - Queue worker diperlukan untuk SSO sync dan background jobs.
-> - Reverb server diperlukan untuk fitur real-time chat dan notifications.
+> **Catatan:**
+> - Queue worker **wajib** berjalan — upload lampiran, generate Word/PDF laporan, dan job file lain bersifat async.
+> - Poppler wajib tersedia di PATH (atau set `PDF*_BINARY` di `.env`) agar lampiran PDF bisa dirender ke dokumen Word.
+> - Jika memakai SSO, pastikan SSO Server sudah running dan kredensial OAuth terkonfigurasi.
 
 ---
 
@@ -184,54 +182,51 @@ php artisan reverb:start
 
 ```env
 # Application
-APP_NAME="Boilerplate"
+APP_NAME=SIMPRO
 APP_ENV=local
 APP_DEBUG=true
-APP_URL=http://localhost:8999
-
-# SSO Configuration
-# Set to true untuk enable SSO, false untuk standalone
-IS_USING_SSO=true
-
-# OAuth Credentials (dari SSO Server seeder output)
-SSO_CLIENT_ID=your-client-id
-SSO_CLIENT_SECRET=your-client-secret
-SSO_BASE_URL=http://localhost:8111
-SSO_REDIRECT_URI=http://localhost:8999/auth/callback
-
-# API Secret (untuk SSO sync via API)
-SSO_API_SECRET=client-sso-secret-key-2026
+APP_URL=http://localhost:8000
 
 # Database (PostgreSQL)
 DB_CONNECTION=pgsql
 DB_HOST=127.0.0.1
 DB_PORT=5432
-DB_DATABASE=client_marine
+DB_DATABASE=db_pengawasan_ptk
 DB_USERNAME=postgres
-DB_PASSWORD=root
+DB_PASSWORD=
 
-# Database (MySQL - Production)
-# DB_CONNECTION=mysql
-# DB_HOST=127.0.0.1
-# DB_PORT=3306
-# DB_DATABASE=client_app
-# DB_USERNAME=root
-# DB_PASSWORD=
+# Queue & cache (queue worker WAJIB untuk lampiran & generate dokumen)
+QUEUE_CONNECTION=database
+CACHE_STORE=database
+SESSION_DRIVER=database
+FILESYSTEM_DISK=local
+BROADCAST_CONNECTION=reverb
 
-# Google reCAPTCHA v2 (Opsional)
-# Set to true untuk enable reCAPTCHA, false untuk disable
+# SSO (opsional — lihat section Mode SSO)
+IS_USING_SSO=false
+SSO_CLIENT_ID=
+SSO_CLIENT_SECRET=
+SSO_BASE_URL=http://localhost:8111
+SSO_REDIRECT_URI=http://localhost:8000/auth/callback
+SSO_API_SECRET=
+
+# Gateway MediaMTX untuk kamera non-EZVIZ (RTSP -> HLS)
+# MEDIAMTX_API_URL dipanggil sisi server (Docker: http://mediamtx:9997)
+# MEDIAMTX_HLS_URL dimuat oleh browser (host/domain yang dapat diakses pemirsa)
+MEDIAMTX_API_URL=
+MEDIAMTX_HLS_URL=
+
+# Poppler — opsional, default executable di PATH
+# PDFINFO_BINARY=
+# PDFTOPPM_BINARY=
+# PDFTOTEXT_BINARY=
+# PDFSEPARATE_BINARY=
+# PDFUNITE_BINARY=
+
+# Google reCAPTCHA v2 (opsional)
 RECAPTCHA_ENABLED=false
-RECAPTCHA_SITE_KEY=your-site-key
-RECAPTCHA_SECRET_KEY=your-secret-key
-
-# Mail (untuk reset password & email verification)
-MAIL_MAILER=smtp
-MAIL_HOST=smtp.mailtrap.io
-MAIL_PORT=2525
-MAIL_USERNAME=null
-MAIL_PASSWORD=null
-MAIL_FROM_ADDRESS="noreply@app.owner.com"
-MAIL_FROM_NAME="${APP_NAME}"
+RECAPTCHA_SITE_KEY=
+RECAPTCHA_SECRET_KEY=
 
 # Laravel Reverb (WebSocket)
 REVERB_APP_ID=1001
@@ -240,179 +235,47 @@ REVERB_APP_SECRET=laravel-reverb-secret
 REVERB_HOST=localhost
 REVERB_PORT=8080
 REVERB_SCHEME=http
+
+# Mail (reset password & email verification)
+MAIL_MAILER=log
+MAIL_FROM_ADDRESS="noreply@app.local"
+MAIL_FROM_NAME="${APP_NAME}"
+
+# Force HTTPS di balik proxy (production)
+FORCE_HTTPS=false
 ```
 
 ### Port Default
 
-- **Development:** `8999`
+- **App (dev):** `8000`
 - **Reverb WebSocket:** `8080`
-- **Production:** Sesuaikan dengan web server
+- **MediaMTX API:** `9997`, **HLS:** `8888` (container `mediamtx`)
 
 ---
 
-## 🔀 IS_USING_SSO Feature
-
-### Overview
-
-Client App dapat berjalan dalam 2 mode berbeda:
+## 🔀 Mode SSO (IS_USING_SSO)
 
 ### Mode 1: SSO Enabled (`IS_USING_SSO=true`)
 
-**Konfigurasi:**
-```env
-IS_USING_SSO=true
-SSO_CLIENT_ID=your-client-id
-SSO_CLIENT_SECRET=your-client-secret
-SSO_BASE_URL=http://localhost:8111
-SSO_REDIRECT_URI=http://localhost:8999/auth/callback
-SSO_API_SECRET=your-api-secret
-```
-
-**Fitur Aktif:**
-- ✅ Tombol "Login dengan SSO Server" muncul di halaman login
-- ✅ User dapat login via SSO atau local
-- ✅ OAuth routes terdaftar (`/auth/sso/redirect`, `/auth/callback`)
-- ✅ SSO API sync endpoints aktif (`/api/sso/*`)
-- ✅ Auto-sync user dari SSO Server
-- ✅ Roles & permissions sync dari SSO
-
-**Use Case:**
-- Aplikasi production yang terintegrasi dengan SSO Server
-- Multi-app environment dengan centralized auth
-- Enterprise deployment
+- ✅ Tombol "Login dengan SSO Server" tampil di halaman login
+- ✅ OAuth routes aktif (`/auth/sso/redirect`, `/auth/callback`)
+- ✅ API sync endpoints aktif (`/api/sso/*`, dilindungi header `X-SSO-Secret`)
+- ✅ Auto-sync user, roles & permissions dari SSO Server
 
 ### Mode 2: Standalone (`IS_USING_SSO=false`)
 
-**Konfigurasi:**
-```env
-IS_USING_SSO=false
-# SSO credentials tidak diperlukan
-```
-
-**Fitur Aktif:**
-- ✅ Hanya local login tersedia
-- ✅ Register, forgot password, email verification
-- ✅ User management mandiri
-- ✅ Roles & permissions management mandiri
-- ❌ Tombol SSO tersembunyi
-- ❌ OAuth routes TIDAK terdaftar (404)
-- ❌ SSO API endpoints TIDAK terdaftar (404)
-
-**Use Case:**
-- Development/testing tanpa SSO Server
-- Standalone deployment
-- Demo/prototype
-- Small business yang tidak butuh SSO
+- ✅ Hanya local login + register/forgot password/email verification
+- ❌ Tombol SSO tersembunyi; route OAuth & `/api/sso/*` tidak terdaftar (404)
 
 ### Switching Modes
 
 ```bash
-# 1. Edit .env
-IS_USING_SSO=false  # atau true
-
-# 2. Clear caches
+# Edit .env lalu bersihkan cache
 php artisan config:clear
 php artisan route:clear
-
-# 3. Restart server
-php artisan serve --port=8999
 ```
 
-**⚠️ Catatan Penting:**
-- Direct DB sync dari SSO Server masih bisa bekerja meskipun `IS_USING_SSO=false` karena beroperasi di level database
-- Untuk benar-benar standalone, jangan konfigurasi DB connection di SSO Server
-
----
-
-## 🗄 Database Schema
-
-### Tables Utama
-
-| Table | Deskripsi | Kolom Penting |
-|-------|-----------|---------------|
-| `users` | User accounts | id, name, email, password, owner_id, is_active |
-| `owners` | Master data owner | id, code, name, email, phone, status |
-| `system_configurations` | Key-value config | key, value, type |
-| `chats` | Chat rooms | id, name, type |
-| `chat_messages` | Chat messages | id, chat_id, user_id, message |
-| `chat_participants` | Chat members | chat_id, user_id, last_read_at |
-| `notifications` | User notifications | id, user_id, title, message, read_at |
-| `roles` | Spatie roles | id, name, guard_name |
-| `permissions` | Spatie permissions | id, name, guard_name |
-| `sessions` | Session management | id, user_id, ip_address, user_agent |
-| `cache` | Cache store | key, value, expiration |
-| `jobs` | Queue jobs | id, queue, payload |
-
-### Migrations
-
-Total: **18+ migrations**
-
-Termasuk:
-- Laravel default tables (users, sessions, cache, jobs)
-- Spatie Permission tables
-- Custom tables (owners, chats, notifications, system_configurations)
-
----
-
-## 🔐 Permissions & Roles
-
-### Permissions (Client App)
-
-| Permission | Deskripsi |
-|------------|----------|
-| `dashboard_view` | Akses dashboard |
-| `users_view` | Lihat daftar user |
-| `users_create` | Tambah user |
-| `users_update` | Edit user |
-| `users_delete` | Hapus user |
-| `roles_view` | Lihat roles |
-| `roles_create` | Tambah role |
-| `roles_update` | Edit role |
-| `roles_delete` | Hapus role |
-| `owners_view` | Lihat owners |
-| `owners_create` | Tambah owner |
-| `owners_update` | Edit owner |
-| `owners_delete` | Hapus owner |
-| `configuration_view` | Lihat system config |
-| `configuration_update` | Edit system config |
-| `notifications_view` | Lihat notifications |
-| `notifications_send` | Kirim notifications |
-| `chat_view` | Akses chat |
-
-### Roles Default
-
-| Role | Permissions | Deskripsi |
-|------|-------------|----------|
-| `super admin` | ALL | Full access |
-| `admin` | Most permissions | Admin biasa |
-| `user` | Limited permissions | User biasa |
-
-### Test Accounts (Setelah Seed)
-
-| Email | Password | Role | Keterangan |
-|-------|----------|------|------------|
-| superadmin@app.com | password | super admin | Full access |
-| admin@app.com | password | admin | Admin |
-| user@app.com | password | user | User biasa |
-
----
-
-## 🔗 SSO Integration
-
-### OAuth Flow (ketika IS_USING_SSO=true)
-
-1. User klik "Login dengan SSO Server"
-2. Redirect ke SSO Server `/oauth/authorize`
-3. User login di SSO Server
-4. SSO redirect kembali ke `/auth/callback` dengan authorization code
-5. Client app exchange code untuk access token
-6. Client app fetch user data dari SSO `/api/user`
-7. Client app create/update local user
-8. User auto-login di client app
-
-### SSO Sync Endpoints (API)
-
-Ketika SSO Server menggunakan API sync method:
+### SSO Sync Endpoints (saat SSO aktif)
 
 | Method | Endpoint | Auth | Deskripsi |
 |--------|----------|------|----------|
@@ -426,175 +289,186 @@ Ketika SSO Server menggunakan API sync method:
 | GET | `/api/sso/roles` | X-SSO-Secret | List all roles |
 | GET | `/api/sso/permissions` | X-SSO-Secret | List all permissions |
 
-**Authentication:** Header `X-SSO-Secret: your-api-secret`
+> Kontrak endpoint `/sso` bersama sso-server — perubahan path/payload harus di dua sisi.
+
+---
+
+## 🗄 Database Schema
+
+### Tabel Utama
+
+| Table | Deskripsi |
+|-------|-----------|
+| `users` | User accounts (role via Spatie, impersonate) |
+| `owners` | Perusahaan/owner |
+| `data_kapal` | Proyek pembangunan kapal (+ `penandatangan` JSON) |
+| `galangan` | Master galangan |
+| `cuaca`, `kelembaban` | Master cuaca & kelembaban |
+| `kurva_s_work_groups`, `kurva_s_rencana` | Work group & rencana progress Kurva-S |
+| `laporan_harian` + anak (`laporan_aktivitas`, `laporan_personel`, `laporan_peralatan`, `laporan_consumable`, `laporan_lampiran`, `laporan_external`) | Laporan harian & entitas terkait |
+| `laporan_mingguan` (+ `laporan_mingguan_progress`, `laporan_mingguan_harian`, `laporan_mingguan_lampiran`) | Laporan mingguan |
+| `laporan_bulanan` | Laporan bulanan |
+| `laporan_nc` (+ `laporan_nc_foto`, `laporan_nc_form`, `laporan_nc_form_item`) | Non Conformance Report |
+| `drawing_register`, `project_vendor`, `project_material`, `pengujian`, `rapat` (+ `rapat_file`, `pengujian_file`) | Register data proyek |
+| `cctv_configurations`, `cctv_cameras` | Koneksi & kamera CCTV per proyek (kredensial terenkripsi) |
+| `chats`, `chat_participants`, `chat_messages` | Chat realtime |
+| `notifications` | Notifikasi user |
+| `system_configurations` | Key-value config |
+| `activity_log` | Audit log (Spatie) |
+
+Katalog dinamis data proyek: `drawing_types`, `drawing_statuses`, `material_categories`, `material_statuses`, `vendor_lingkups`, `pengujian_statuses`, `rapat_jenis`.
+
+---
+
+## 🔐 Permissions & Roles
+
+Konvensi permission: `{entity}_{action}` — single source of truth di `PermissionSeeder`.
+
+| Entity | Contoh Permission |
+|--------|-------------------|
+| `dashboard` | `dashboard_view` |
+| `owners` | `owners_view/create/update/delete/export_excel/export_pdf` |
+| `data_kapal` | `data_kapal_*` + `upload_template`, `download_template`, `manage_kurva_s` |
+| `proyek_data` | `proyek_data_view/create/update/delete` |
+| Katalog | `drawing_types_*`, `drawing_statuses_*`, `material_categories_*`, `material_statuses_*`, `vendor_lingkups_*`, `pengujian_statuses_*`, `rapat_jenis_*` |
+| `galangan`, `kelembaban`, `cuaca` | `_view/create/update/delete/export_excel/export_pdf` |
+| `cctv` | `cctv_view`, `cctv_update`, `cctv_watch` |
+| `laporan` | `laporan_view/show/create/update/delete/download`, `lampiran_preview`, `lampiran_download`, `export_excel`, `export_pdf`, `view_all_data_kapal`, `nc_update` |
+| `users` | `users_*` + `users_impersonate` |
+| `roles`, `configuration`, `notifications`, `chat` | sesuai konvensi |
+
+### Roles Default
+
+| Role | Permissions |
+|------|-------------|
+| `super admin` | Semua (bypass via `Gate::before`) |
+| `admin` | Semua permission (eksplisit) |
+| `user` | Kosong — permission diberikan admin via UI |
+
+### Akun Seed
+
+| Email | Password | Role |
+|-------|----------|------|
+| superadmin@app.com | password | super admin |
+| admin@app.com | password | admin |
+| user@app.com | password | user |
+
+---
+
+## 📹 CCTV & MediaMTX
+
+- **EZVIZ (cloud):** satu `cctv_configurations` per data kapal (AppKey + Secret terenkripsi), dipakai bersama banyak `cctv_cameras` (`device_serial` + `channel_no` unik per proyek). Token akun di-cache terenkripsi sesuai expiry; URL live HLS sementara (300 detik) dan token tidak pernah diteruskan ke browser.
+- **Non-EZVIZ (RTSP):** kamera menyimpan `stream_url` terenkripsi; gateway MediaMTX menarik stream dan menyajikan HLS ke browser (`hls.js` di-lazy-load).
+- Kredensial diisi lewat **Pengaturan → CCTV** per proyek; tombol **Uji Koneksi** menguji input form sebelum disimpan.
+- Untuk kamera RTSP, jalankan container `mediamtx` (lihat `docker/mediamtx.yml`) dan set `MEDIAMTX_API_URL`/`MEDIAMTX_HLS_URL` di `.env`.
 
 ---
 
 ## 💻 Development
 
-### Running Development Server
+### Menjalankan Dev Server
 
 ```bash
-# Terminal 1: Laravel server
-php artisan serve --port=8999
-
-# Terminal 2: Vite dev server
-npm run dev
-
-# Terminal 3: Queue worker
-php artisan queue:listen
-
-# Terminal 4: Reverb WebSocket server
-php artisan reverb:start --debug
-
-# Terminal 5: Logs (opsional)
-php artisan pail
-```
-
-### Atau gunakan composer script:
-
-```bash
+# Semua sekaligus (server + queue + logs + vite + reverb)
 composer dev
-# Menjalankan server, queue, logs, vite, dan reverb secara bersamaan
+
+# Atau manual per terminal:
+php artisan serve --port=8000   # Terminal 1
+php artisan queue:listen        # Terminal 2
+npm run dev                     # Terminal 3 (Vite HMR)
+php artisan reverb:start        # Terminal 4
+php artisan pail                # Terminal 5 (logs, opsional)
 ```
 
 ### Useful Commands
 
 ```bash
-# Clear all caches
-php artisan optimize:clear
+php artisan migrate:fresh --seed   # Reset + seed database
+php artisan optimize:clear         # Clear semua cache
+php artisan test                   # Run test suite
+./vendor/bin/pint                  # Code style fixer
+php artisan view:cache             # Verifikasi semua blade compile
+php artisan db:seed --class=PermissionSeeder  # Sinkron permission (idempotent)
+```
 
-# List all routes
-php artisan route:list
+### Testing
 
-# List all permissions
-php artisan permission:show
-
-# Reset database
-php artisan migrate:fresh --seed
-
-# Test SSO connection
-php artisan tinker
->>> config('services.sso.enabled')
->>> config('services.sso.client_id')
+```bash
+php artisan test                                   # Full suite
+php artisan test --filter=CctvTest                 # CCTV
+LOG_DEPRECATIONS_CHANNEL=single php artisan test   # Cek deprecation PHP 8.5/Laravel 13
 ```
 
 ---
 
 ## 🚀 Production Deployment
 
-### Pre-Deployment Checklist
+Deployment resmi memakai **Docker + GitLab CI/CD** — satu image multi-stage untuk service `app`, `worker`, `reverb`, `scheduler`, ditambah `mediamtx`. Database PostgreSQL eksternal.
 
-- [ ] Set `APP_ENV=production`
-- [ ] Set `APP_DEBUG=false`
-- [ ] Use HTTPS for `APP_URL`
-- [ ] Configure production database (MySQL recommended)
-- [ ] Set `IS_USING_SSO=true` (jika menggunakan SSO)
-- [ ] Configure SSO credentials (jika menggunakan SSO)
-- [ ] Set strong `APP_KEY`
-- [ ] Configure mail server (SMTP)
-- [ ] Enable reCAPTCHA
-- [ ] Run `composer install --optimize-autoloader --no-dev`
-- [ ] Run `npm run build`
-- [ ] Run `php artisan config:cache`
-- [ ] Run `php artisan route:cache`
-- [ ] Run `php artisan view:cache`
-- [ ] Setup queue worker (Supervisor)
-- [ ] Setup Reverb server (if using chat)
-- [ ] Setup SSL certificate
-- [ ] Configure firewall
+Dokumentasi lengkap: [DEPLOYMENT.md](DEPLOYMENT.md)
 
-### Environment Variables (Production)
+Ringkasan checklist:
 
-```env
-APP_ENV=production
-APP_DEBUG=false
-APP_URL=https://app.owner.com
-
-# SSO (jika digunakan)
-IS_USING_SSO=true
-SSO_CLIENT_ID=production-client-id
-SSO_CLIENT_SECRET=production-client-secret
-SSO_BASE_URL=https://sso.owner.com
-SSO_REDIRECT_URI=https://app.owner.com/auth/callback
-SSO_API_SECRET=production-api-secret
-
-DB_CONNECTION=mysql
-DB_HOST=your-mysql-host
-DB_PORT=3306
-DB_DATABASE=client_app
-DB_USERNAME=your-user
-DB_PASSWORD=your-secure-password
-
-RECAPTCHA_ENABLED=true
-RECAPTCHA_SITE_KEY=production-site-key
-RECAPTCHA_SECRET_KEY=production-secret-key
-
-MAIL_MAILER=smtp
-MAIL_HOST=smtp.owner.com
-MAIL_PORT=587
-MAIL_USERNAME=noreply@owner.com
-MAIL_PASSWORD=secure-password
-MAIL_ENCRYPTION=tls
-```
+- [ ] `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` HTTPS
+- [ ] `.env` produksi di server (`/opt/simpro`), termasuk `MIGRATE_ON_START` bila diperlukan
+- [ ] `docker compose build` lalu `docker compose up -d`
+- [ ] Supervisor/service untuk `worker`, `reverb`, `scheduler`, `mediamtx` terverifikasi running
+- [ ] `db:seed --class=PermissionSeeder` untuk sinkron permission setelah deploy fitur baru
 
 ---
 
 ## 🔧 Troubleshooting
 
-### SSO login tidak muncul
+### Lampiran/dokumen tidak terproses
 
-**Penyebab:** `IS_USING_SSO=false` atau config cache
+**Penyebab:** queue worker tidak berjalan.
 
-**Solusi:**
 ```bash
-IS_USING_SSO=true  # di .env
-php artisan config:clear
-php artisan route:clear
+php artisan queue:work
+# Cek status worker di Pengaturan → Konfigurasi System
 ```
 
-### OAuth error: invalid_client
+### Lampiran PDF tidak ter-render ke Word
 
-**Penyebab:** Client ID atau Secret salah
+**Penyebab:** Poppler tidak ditemukan.
 
-**Solusi:**
-1. Cek output seeder SSO Server
-2. Salin ulang credentials ke `.env`
-3. `php artisan config:clear`
-4. Restart server
+```bash
+# Pastikan pdfinfo/pdftoppm ada di PATH, atau set eksplisit:
+PDFINFO_BINARY=/usr/bin/pdfinfo   # di .env
+php artisan config:clear
+```
 
-### 404 pada route SSO
+### Chat/notifikasi tidak realtime
 
-**Penyebab:** `IS_USING_SSO=false`
+**Penyebab:** Reverb server tidak berjalan.
 
-**Solusi:** Set `IS_USING_SSO=true` dan clear caches
-
-### User tidak ter-sync dari SSO
-
-**Penyebab:** API secret tidak cocok atau endpoint tidak accessible
-
-**Solusi:**
-1. Verifikasi `SSO_API_SECRET` sama dengan SSO Server
-2. Test endpoint: `curl http://localhost:8999/api/sso/ping -H "X-SSO-Secret: your-secret"`
-3. Cek firewall/network
-
-### Reverb WebSocket error
-
-**Penyebab:** Reverb server tidak running
-
-**Solusi:**
 ```bash
 php artisan reverb:start --debug
 ```
+
+### SSO login tidak muncul / route SSO 404
+
+**Penyebab:** `IS_USING_SSO=false` atau config cache.
+
+```bash
+IS_USING_SSO=true  # di .env
+php artisan config:clear && php artisan route:clear
+```
+
+### Kamera RTSP tidak tayang
+
+**Penyebab:** `MEDIAMTX_API_URL`/`MEDIAMTX_HLS_URL` belum di-set atau container `mediamtx` tidak jalan.
+
+### Token EZVIZ gagal autentikasi
+
+Verifikasi AppKey/Secret di **Pengaturan → CCTV → Uji Koneksi**. Di lingkungan lokal pastikan `curl.cainfo`/`openssl.cafile` menunjuk bundle CA valid (error cURL 77 = masalah sertifikat, bukan kredensial).
 
 ---
 
 ## 📚 Dokumentasi Terkait
 
-- [Portal SSO README](../README.md) - Dokumentasi utama proyek
-- [SSO Server README](../sso-server/README.md) - Dokumentasi SSO Server
-- [Implementation Summary](../IMPLEMENTATION_SUMMARY.md) - Technical documentation
-- [Panduan Implementasi](../PANDUAN_IMPLEMENTASI.md) - Panduan lengkap
+- [DEPLOYMENT.md](DEPLOYMENT.md) — Docker & GitLab CI/CD deployment
+- [AGENTS.md](AGENTS.md) — catatan teknis proyek & konvensi internal
 
 ---
 
@@ -610,4 +484,4 @@ Developed by PT. Biro Klasifikasi Indonesia Development Team
 
 ---
 
-**Built with:** [Laravel](https://laravel.com) • [Livewire](https://livewire.laravel.com) • [Spatie Permission](https://spatie.be/docs/laravel-permission) • [TailwindCSS](https://tailwindcss.com) • [Alpine.js](https://alpinejs.dev) • [Laravel Reverb](https://reverb.laravel.com)
+**Built with:** [Laravel](https://laravel.com) • [Livewire](https://livewire.laravel.com) • [Spatie Permission](https://spatie.be/docs/laravel-permission) • [TailwindCSS](https://tailwindcss.com) • [Alpine.js](https://alpinejs.dev) • [Laravel Reverb](https://reverb.laravel.com) • [MediaMTX](https://mediamtx.org)

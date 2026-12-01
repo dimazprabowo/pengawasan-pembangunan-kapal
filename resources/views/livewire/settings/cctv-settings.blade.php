@@ -121,13 +121,8 @@
                                     </div>
                                     <x-input-error :messages="$errors->get('app_secret')" />
                                 </div>
-                                <div class="sm:col-span-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                                <div class="sm:col-span-2">
                                     <p class="text-xs text-gray-500 dark:text-gray-400">Kredensial akun dipakai semua kamera EZVIZ proyek ini; disimpan terenkripsi dan tidak pernah ditampilkan kembali.</p>
-                                    @if($hasCredentials)
-                                        <x-loading-button wire:click="testConnection" target="testConnection" variant="secondary" size="sm" loadingText="Menguji..." title="Uji koneksi tersimpan" class="shrink-0">
-                                            Uji Koneksi
-                                        </x-loading-button>
-                                    @endif
                                 </div>
                             @else
                                 <div class="sm:col-span-2">
@@ -159,12 +154,22 @@
                             <x-cancel-button wire:click="back" target="back" label="Kembali" class="w-full sm:w-auto" />
                             <x-cancel-button wire:click="resetCamera" target="resetCamera" label="Reset" class="w-full sm:w-auto" />
                         </div>
-                        <x-loading-button type="submit" target="saveCamera" loadingText="Menyimpan..." class="w-full sm:w-auto" title="Simpan kamera">
-                            <x-slot:icon>
-                                <x-icon name="video-camera" class="w-4 h-4" />
-                            </x-slot:icon>
-                            {{ $cameraId ? 'Perbarui Kamera' : 'Tambah Kamera' }}
-                        </x-loading-button>
+                        <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                            @if(($camera['vendor'] ?? 'ezviz') === \App\Enums\CctvVendor::Ezviz->value)
+                                <x-loading-button wire:click="testConnection" target="testConnection" variant="secondary" loadingText="Menguji..." title="Uji koneksi kredensial EZVIZ (input form atau tersimpan)" class="w-full sm:w-auto">
+                                    <x-slot:icon>
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" /></svg>
+                                    </x-slot:icon>
+                                    Uji Koneksi
+                                </x-loading-button>
+                            @endif
+                            <x-loading-button type="submit" target="saveCamera" loadingText="Menyimpan..." class="w-full sm:w-auto" title="Simpan kamera">
+                                <x-slot:icon>
+                                    <x-icon name="video-camera" class="w-4 h-4" />
+                                </x-slot:icon>
+                                {{ $cameraId ? 'Perbarui Kamera' : 'Tambah Kamera' }}
+                            </x-loading-button>
+                        </div>
                     </div>
                 </form>
             @endif
