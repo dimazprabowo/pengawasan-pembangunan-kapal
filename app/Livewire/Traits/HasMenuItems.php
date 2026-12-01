@@ -166,7 +166,7 @@ trait HasMenuItems
         // Pengaturan
         $settingsChildren = [];
         if (Gate::allows('viewAny', CctvConfiguration::class)) {
-            $settingsChildren[] = ['name' => 'CCTV', 'route' => 'settings.cctv', 'active' => $req->routeIs('settings.cctv')];
+            $settingsChildren[] = ['name' => 'CCTV', 'route' => 'settings.cctv', 'active' => $req->routeIs('settings.cctv*')];
         }
         if ($perms['configuration_view']) {
             $settingsChildren[] = [

@@ -66,7 +66,12 @@ services:
       # kelembaban) — idempotent, aman tiap boot. Data demo laporan tidak
       # ikut; jalankan `php artisan db:seed` manual bila perlu.
       SEED_ON_START: "true"
+      # environment: di sini MENIMPA seluruh map environment dari x-app-common
+      # (YAML merge tidak menggabung map), jadi variabel runtime yang dipakai
+      # app WAJIB diulang di blok ini.
       REVERB_BROADCAST_HOST: ${REVERB_BROADCAST_HOST:-reverb}
+      MEDIAMTX_API_URL: ${MEDIAMTX_API_URL:-http://mediamtx:9997}
+      MEDIAMTX_HLS_URL: ${MEDIAMTX_HLS_URL:-http://localhost:8888}
 
   worker:
     <<: [*app-image, *app-common]

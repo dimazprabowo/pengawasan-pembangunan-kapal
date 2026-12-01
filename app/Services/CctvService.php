@@ -44,11 +44,10 @@ class CctvService
         $data = Validator::make($input, [
             'app_key' => [$current?->app_key ? 'nullable' : 'required', 'string', 'max:255', 'regex:/^[a-zA-Z0-9]+$/'],
             'app_secret' => [$current?->app_secret ? 'nullable' : 'required', 'string', 'max:255', 'regex:/^[a-zA-Z0-9]+$/'],
-            'is_active' => ['required', 'boolean'],
-        ], [], ['app_key' => 'AppKey', 'app_secret' => 'Secret', 'is_active' => 'aktifkan CCTV'])->validate();
+        ], [], ['app_key' => 'AppKey', 'app_secret' => 'Secret'])->validate();
         DB::transaction(function () use ($data, $current, $kapalId) {
-            $record = $current ?? new CctvConfiguration(['data_kapal_id' => $kapalId, 'is_active' => false]);
-            $record->fill(array_filter($data, fn ($value, $key) => $key === 'is_active' || filled($value), ARRAY_FILTER_USE_BOTH))->save();
+            $record = $current ?? new CctvConfiguration(['data_kapal_id' => $kapalId]);
+            $record->fill(array_filter($data, filled(...)))->save();
             if (filled($data['app_key'] ?? null) || filled($data['app_secret'] ?? null)) {
                 activity('cctv')->performedOn($record)->withProperties(['credentials_updated' => true])->log('Kredensial EZVIZ diperbarui');
             }
@@ -69,7 +68,7 @@ class CctvService
                 }
                 $serial = strtoupper(trim($definition['device_serial']));
                 $kapalId = $project->first()->id;
-                CctvConfiguration::firstOrCreate(['data_kapal_id' => $kapalId], ['is_active' => false]);
+                CctvConfiguration::firstOrCreate(['data_kapal_id' => $kapalId]);
                 if (CctvCamera::where('data_kapal_id', $kapalId)->where('device_serial', $serial)->where('channel_no', $definition['channel_no'])->exists()) {
                     continue;
                 }
@@ -86,7 +85,7 @@ class CctvService
         return CctvCamera::with('dataKapal')->whereIn('data_kapal_id', $kapalIds)
             ->when($activeOnly, fn ($query) => $query->where('is_active', true)
                 ->where(fn ($q) => $q->where('vendor', '!=', CctvVendor::Ezviz->value)
-                    ->orWhereHas('configuration', fn ($config) => $config->where('is_active', true))))
+                    ->orWhereHas('configuration', fn ($config) => $config->whereNotNull('app_key')->whereNotNull('app_secret'))))
             ->when($search !== '', fn ($query) => $query->where('name', $this->getLikeOperator(), '%'.$search.'%'))
             ->orderBy('name')->orderBy('id')->paginate(in_array($perPage, [10, 25, 50, 100], true) ? $perPage : 10, ['*'], 'cameraPage');
     }
@@ -126,6 +125,8 @@ class CctvService
             'name' => ['required', 'string', 'max:100'],
             'data_kapal_id' => ['required', 'integer', Rule::in($kapalIds)],
             'vendor' => ['required', Rule::enum(CctvVendor::class)],
+            'app_key' => $cloud ? ['nullable', 'string', 'max:255', 'regex:/^[a-zA-Z0-9]+$/'] : ['nullable'],
+            'app_secret' => $cloud ? ['nullable', 'string', 'max:255', 'regex:/^[a-zA-Z0-9]+$/'] : ['nullable'],
             'device_serial' => $cloud
                 ? ['required', 'string', 'max:50', 'alpha_num:ascii', Rule::unique('cctv_cameras')->where('data_kapal_id', $input['data_kapal_id'] ?? null)->where('channel_no', $input['channel_no'] ?? 1)->ignore($id)]
                 : ['nullable', 'string', 'max:50', 'alpha_num:ascii'],
@@ -134,7 +135,9 @@ class CctvService
                 ? ['nullable', 'string', 'max:500']
                 : ['bail', $existing?->stream_url ? 'nullable' : 'required', 'string', 'max:500', 'regex:/^$|^rtsp:\/\//i'],
             'is_active' => ['required', 'boolean'],
-        ], [], ['name' => 'nama kamera', 'data_kapal_id' => 'data kapal', 'vendor' => 'merek kamera', 'device_serial' => 'serial perangkat', 'channel_no' => 'channel', 'stream_url' => 'URL stream', 'is_active' => 'aktifkan kamera'])->validate();
+        ], [], ['name' => 'nama kamera', 'data_kapal_id' => 'data kapal', 'vendor' => 'merek kamera', 'app_key' => 'AppKey', 'app_secret' => 'Secret', 'device_serial' => 'serial perangkat', 'channel_no' => 'channel', 'stream_url' => 'URL stream', 'is_active' => 'aktifkan kamera'])->validate();
+        $credentials = ['app_key' => trim((string) ($data['app_key'] ?? '')), 'app_secret' => trim((string) ($data['app_secret'] ?? ''))];
+        unset($data['app_key'], $data['app_secret']);
         if ($cloud) {
             $data['stream_url'] = null;
         } else {
@@ -152,8 +155,11 @@ class CctvService
             }
         }
 
-        return DB::transaction(function () use ($data, $existing) {
+        return DB::transaction(function () use ($data, $existing, $credentials) {
             DataKapal::findOrFail($data['data_kapal_id']);
+            if (filled($credentials['app_key']) || filled($credentials['app_secret'])) {
+                $this->saveConfiguration($data['data_kapal_id'], $credentials);
+            }
             $camera = $existing ?? new CctvCamera;
             $camera->fill($data)->save();
 

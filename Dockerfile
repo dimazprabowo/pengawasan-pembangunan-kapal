@@ -25,6 +25,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         nginx \
         supervisor \
         curl \
+        # CA bundle: verifikasi TLS panggilan keluar (EZVIZ open API, SSO OAuth)
+        ca-certificates \
         # pdfinfo/pdftoppm/pdftotext/pdfseparate/pdfunite dipakai
         # PdfPageService + PdfPengesahanService (render & gabung PDF)
         poppler-utils \

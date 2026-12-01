@@ -59,7 +59,7 @@ class MediaMtxService
             throw new DomainException('URL stream kamera belum diisi. Lengkapi di Pengaturan CCTV.');
         }
         $path = 'cam-'.$camera->id;
-        if ($this->request('POST', '/v3/config/paths/add/'.$path, ['name' => $path, 'source' => $source, 'sourceOnDemand' => true]) === null
+        if ($this->request('POST', '/v3/config/paths/add/'.$path, ['source' => $source, 'sourceOnDemand' => true]) === null
             && $this->request('PATCH', '/v3/config/paths/patch/'.$path, ['source' => $source, 'sourceOnDemand' => true]) === null) {
             throw new DomainException('Gateway media menolak pendaftaran kamera. Periksa URL stream.');
         }

@@ -49,7 +49,7 @@ class CctvTest extends TestCase
     private function connection(?DataKapal $kapal = null): CctvConfiguration
     {
         $kapal ??= DataKapal::create(['nama' => 'Proyek Koneksi', 'status' => 'active']);
-        app(CctvService::class)->saveConfiguration($kapal->id, ['app_key' => 'testappkey', 'app_secret' => 'testsecret', 'is_active' => true]);
+        app(CctvService::class)->saveConfiguration($kapal->id, ['app_key' => 'testappkey', 'app_secret' => 'testsecret']);
 
         return app(CctvService::class)->configuration($kapal->id);
     }
@@ -66,7 +66,7 @@ class CctvTest extends TestCase
         foreach (['BK0118184', 'BK0118208'] as $serial) {
             $this->assertDatabaseHas('cctv_cameras', ['device_serial' => $serial, 'data_kapal_id' => $kapal50->id, 'channel_no' => 1]);
         }
-        $this->assertFalse(CctvConfiguration::first()->is_active);
+        $this->assertDatabaseCount('cctv_configurations', 2);
         $this->assertNull(CctvConfiguration::first()->app_secret);
         Http::assertNothingSent();
     }
@@ -77,15 +77,15 @@ class CctvTest extends TestCase
         $kapal22 = DataKapal::create(['nama' => 'Crew Boat 22 PAX', 'status' => 'active']);
         DataKapal::create(['nama' => 'Crew Boat 50 PAX', 'status' => 'active']);
         $this->seed(CctvSeeder::class);
-        app(CctvService::class)->saveConfiguration($kapal22->id, ['app_key' => 'testappkey', 'app_secret' => 'testsecret', 'is_active' => true]);
+        app(CctvService::class)->saveConfiguration($kapal22->id, ['app_key' => 'testappkey', 'app_secret' => 'testsecret']);
         $this->assertSame('testsecret', CctvConfiguration::where('data_kapal_id', $kapal22->id)->firstOrFail()->app_secret);
         $this->assertNotSame('testsecret', DB::table('cctv_configurations')->value('app_secret'));
-        app(CctvService::class)->saveConfiguration($kapal22->id, ['app_key' => 'updatedkey', 'app_secret' => 'updatedsecret', 'is_active' => false]);
+        app(CctvService::class)->saveConfiguration($kapal22->id, ['app_key' => 'updatedkey', 'app_secret' => 'updatedsecret']);
         CctvCamera::where('device_serial', 'BK0118247')->firstOrFail()->update(['name' => 'Nama Kamera Baru', 'is_active' => false]);
         $this->seed(CctvSeeder::class);
         $config = CctvConfiguration::where('data_kapal_id', $kapal22->id)->firstOrFail();
         $this->assertSame('updatedsecret', $config->app_secret);
-        $this->assertFalse($config->is_active);
+        $this->assertSame('updatedkey', $config->app_key);
         $this->assertDatabaseHas('cctv_cameras', ['device_serial' => 'BK0118247', 'name' => 'Nama Kamera Baru', 'is_active' => false]);
         $this->assertDatabaseCount('cctv_cameras', 3);
         $this->assertStringNotContainsString('updatedsecret', DB::table('activity_log')->pluck('properties')->implode(' '));
@@ -180,7 +180,7 @@ class CctvTest extends TestCase
         $this->assertNotSame($keyA, $keyB);
         Cache::put($keyA, 'cached-a');
         Cache::put($keyB, 'cached-b');
-        Livewire::test(CctvSettings::class, ['dataKapal' => $kapalA])->set('app_key', 'newkey')->set('app_secret', 'newsecret')->call('saveConnection')->assertHasNoErrors();
+        app(CctvService::class)->saveConfiguration($kapalA->id, ['app_key' => 'newkey', 'app_secret' => 'newsecret']);
         $this->assertFalse(Cache::has($keyA));
         $this->assertTrue(Cache::has($keyB));
         $this->assertSame('testsecret', $configB->fresh()->app_secret);
@@ -217,6 +217,7 @@ class CctvTest extends TestCase
         $this->manager();
         $kapalA = DataKapal::create(['nama' => 'Pengaturan Alpha', 'status' => 'active']);
         $kapalB = DataKapal::create(['nama' => 'Pengaturan Beta', 'status' => 'active']);
+        $this->connection($kapalA);
         $camera = app(CctvService::class)->saveCamera(['name' => 'Kamera Beta', 'data_kapal_id' => $kapalB->id, 'device_serial' => 'BETA321', 'channel_no' => 1, 'is_active' => true], [$kapalB->id]);
         Livewire::test(CctvSettings::class, ['dataKapal' => $kapalA])->assertDontSee('Kamera Beta')->call('editCamera', $camera->id)->assertNotFound();
         Livewire::test(CctvSettings::class, ['dataKapal' => $kapalA])->call('confirmDeleteCamera', $camera->id)->assertNotFound();
@@ -249,14 +250,15 @@ class CctvTest extends TestCase
     {
         $this->manager();
         $kapal = DataKapal::create(['nama' => 'Proyek Enkripsi', 'status' => 'active']);
-        Livewire::test(CctvSettings::class, ['dataKapal' => $kapal])->set('app_key', 'testappkey')->set('app_secret', 'testsecret')
-            ->call('saveConnection')->assertHasNoErrors()->assertSet('app_secret', '')->assertSet('hasCredentials', true);
+        Livewire::test(CctvSettings::class, ['dataKapal' => $kapal])->set('camera.name', 'Kamera Uji')->set('camera.device_serial', 'SNAP1')->set('camera.channel_no', 1)
+            ->set('app_key', 'testappkey')->set('app_secret', 'testsecret')
+            ->call('saveCamera')->assertHasNoErrors()->assertSet('app_secret', '')->assertSet('hasCredentials', true);
         $raw = DB::table('cctv_configurations')->first();
         $this->assertNotSame('testsecret', $raw->app_secret);
         $this->assertSame('testsecret', CctvConfiguration::first()->app_secret);
         Livewire::test(CctvSettings::class, ['dataKapal' => $kapal])->assertDontSee('testsecret')->assertDontSee('testappkey');
         $this->assertStringNotContainsString('testsecret', DB::table('activity_log')->pluck('properties')->implode(' '));
-        app(CctvService::class)->saveConfiguration(CctvConfiguration::firstOrFail()->data_kapal_id, ['app_key' => '', 'app_secret' => '', 'is_active' => false]);
+        app(CctvService::class)->saveConfiguration(CctvConfiguration::firstOrFail()->data_kapal_id, ['app_key' => '', 'app_secret' => '']);
         $this->assertSame('testsecret', CctvConfiguration::first()->app_secret);
     }
 
@@ -309,7 +311,7 @@ class CctvTest extends TestCase
         $user = User::factory()->create();
         $kapal = DataKapal::create(['nama' => 'Proyek Baca', 'status' => 'active']);
         $user->givePermissionTo(['cctv_view', 'laporan_view_all_data_kapal']);
-        Livewire::actingAs($user)->test(CctvSettings::class, ['dataKapal' => $kapal])->call('saveConnection')->assertForbidden();
+        Livewire::actingAs($user)->test(CctvSettings::class, ['dataKapal' => $kapal])->call('saveCamera')->assertForbidden();
         Livewire::actingAs($user)->test(CctvSettings::class, ['dataKapal' => $kapal])->call('testConnection')->assertForbidden();
         $this->assertDatabaseCount('cctv_configurations', 0);
         Http::assertNothingSent();
@@ -442,7 +444,7 @@ class CctvTest extends TestCase
         $this->manager();
         $kapal = DataKapal::create(['nama' => 'Kapal Tanpa Koneksi', 'status' => 'active']);
         app(CctvService::class)->saveCamera(['name' => 'Kamera NVR', 'data_kapal_id' => $kapal->id, 'vendor' => 'hikvision', 'stream_url' => 'rtsp://u:p@10.0.0.5:554/ch1', 'is_active' => true], [$kapal->id]);
-        app(CctvService::class)->saveCamera(['name' => 'Kamera Cloud', 'data_kapal_id' => $kapal->id, 'device_serial' => 'EZV1', 'channel_no' => 1, 'is_active' => true], [$kapal->id]);
+        CctvCamera::create(['name' => 'Kamera Cloud', 'data_kapal_id' => $kapal->id, 'vendor' => 'ezviz', 'device_serial' => 'EZV1', 'channel_no' => 1, 'is_active' => true]);
         $camera = CctvCamera::where('vendor', 'hikvision')->firstOrFail();
         Livewire::test(DashboardCctv::class, ['dataKapalId' => $kapal->id])->assertSee('Kamera NVR')->assertDontSee('Kamera Cloud');
         Livewire::test(DashboardCctv::class, ['dataKapalId' => $kapal->id])->call('play', $camera->id)->assertReturned(null);

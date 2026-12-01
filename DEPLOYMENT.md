@@ -13,7 +13,8 @@ Satu image (`Dockerfile` multi-stage) dipakai 4 service: `app` (nginx + php-fpm)
 | `docker/nginx.conf` | vhost nginx → php-fpm (`127.0.0.1:9000`) |
 | `docker/supervisord.conf` | php-fpm + nginx dalam satu container `app` |
 | `docker/php.ini` | OPcache + limit upload 64M |
-| `docker-compose.yml` | Produksi: app, worker, reverb, scheduler |
+| `docker/mediamtx.yml` | Konfigurasi gateway RTSP→HLS (kamera non-EZVIZ) — di-bind-mount oleh service `mediamtx`, wajib ikut ke server |
+| `docker-compose.yml` | Produksi: app, worker, reverb, scheduler, mediamtx |
 | `docker-compose.local.yml` | Override dev: tambah service `postgres` |
 | `.gitlab-ci.yml` | Pipeline test → build&push registry → deploy SSH |
 
@@ -21,7 +22,9 @@ Satu image (`Dockerfile` multi-stage) dipakai 4 service: `app` (nginx + php-fpm)
 
 ```bash
 sudo mkdir -p /opt/simpro && cd /opt/simpro
-# copy docker-compose.yml ke sini, lalu buat .env:
+# copy docker-compose.yml + docker/mediamtx.yml ke sini (struktur folder
+# docker/ dipertahankan — service mediamtx me-mount ./docker/mediamtx.yml),
+# lalu buat .env:
 cp .env.example .env   # lalu edit
 ```
 
@@ -61,6 +64,12 @@ REVERB_PORT=8080
 # REVERB_BROADCAST_HOST=reverb
 # REVERB_BROADCAST_PORT=8080
 # REVERB_BROADCAST_SCHEME=http
+
+# MediaMTX (kamera non-EZVIZ) — hanya bila fitur CCTV dipakai:
+# MEDIAMTX_API_URL default compose http://mediamtx:9997 (internal), tidak perlu diisi.
+# MEDIAMTX_HLS_URL dimuat browser pemirsa — default http://localhost:8888 HANYA
+# cocok untuk dev lokal; produksi WAJIB host/domain yang dapat diakses pemirsa:
+# MEDIAMTX_HLS_URL=https://app.domain.com:8888  (atau path di balik reverse proxy)
 ```
 
 Deploy manual pertama:

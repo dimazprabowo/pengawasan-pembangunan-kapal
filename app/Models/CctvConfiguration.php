@@ -15,13 +15,13 @@ class CctvConfiguration extends Model
 {
     use HasUserStamps, LogsActivity;
 
-    protected $fillable = ['data_kapal_id', 'app_key', 'app_secret', 'is_active'];
+    protected $fillable = ['data_kapal_id', 'app_key', 'app_secret'];
 
     protected $hidden = ['app_key', 'app_secret'];
 
     protected function casts(): array
     {
-        return ['app_key' => 'encrypted', 'app_secret' => 'encrypted', 'is_active' => 'boolean'];
+        return ['app_key' => 'encrypted', 'app_secret' => 'encrypted'];
     }
 
     public function dataKapal(): BelongsTo
@@ -35,9 +35,14 @@ class CctvConfiguration extends Model
             ? CctvCredentialStatus::Stored : CctvCredentialStatus::Missing;
     }
 
+    public function hasCredentials(): bool
+    {
+        return filled($this->app_key) && filled($this->app_secret);
+    }
+
     public function status(): CctvStatus
     {
-        return $this->is_active ? CctvStatus::Active : CctvStatus::Inactive;
+        return $this->hasCredentials() ? CctvStatus::Active : CctvStatus::Unconfigured;
     }
 
     public function cameras(): HasMany
@@ -47,6 +52,6 @@ class CctvConfiguration extends Model
 
     public function getActivitylogOptions(): LogOptions
     {
-        return LogOptions::defaults()->useLogName('cctv')->logOnly(['data_kapal_id', 'is_active'])->logOnlyDirty()->dontSubmitEmptyLogs();
+        return LogOptions::defaults()->useLogName('cctv')->logOnly(['data_kapal_id'])->logOnlyDirty()->dontSubmitEmptyLogs();
     }
 }

@@ -31,8 +31,6 @@ class CctvSettings extends Component
 
     public string $app_secret = '';
 
-    public bool $is_active = false;
-
     #[Locked]
     public bool $hasCredentials = false;
 
@@ -60,8 +58,7 @@ class CctvSettings extends Component
         $this->dataKapal = $dataKapal;
         $this->authorize('viewProject', [CctvConfiguration::class, $this->dataKapal]);
         $config = $service->configuration($this->dataKapal->id);
-        $this->hasCredentials = filled($config?->app_key) && filled($config?->app_secret);
-        $this->is_active = $config?->is_active ?? false;
+        $this->hasCredentials = $config?->hasCredentials() ?? false;
     }
 
     private function cctvKapalIds(): array
@@ -72,8 +69,8 @@ class CctvSettings extends Component
     public function rules(): array
     {
         return [
-            'app_key' => ['nullable', 'string', 'max:255', 'alpha_num:ascii'],
-            'app_secret' => ['nullable', 'string', 'max:255', 'alpha_num:ascii'],
+            'app_key' => $this->usesCloudAccount() ? [$this->hasCredentials ? 'nullable' : 'required', 'string', 'max:255', 'alpha_num:ascii'] : ['nullable'],
+            'app_secret' => $this->usesCloudAccount() ? [$this->hasCredentials ? 'nullable' : 'required', 'string', 'max:255', 'alpha_num:ascii'] : ['nullable'],
             'camera.name' => ['required', 'string', 'max:100'],
             'camera.vendor' => ['required', Rule::enum(CctvVendor::class)],
             'camera.device_serial' => $this->usesCloudAccount() ? ['required', 'string', 'max:50', 'alpha_num:ascii'] : ['nullable', 'string', 'max:50', 'alpha_num:ascii'],
@@ -121,22 +118,11 @@ class CctvSettings extends Component
         }
     }
 
-    public function cancel()
+    public function back()
     {
         $this->authorize('viewProject', [CctvConfiguration::class, $this->dataKapal]);
 
         return $this->redirect(route('settings.cctv'), navigate: true);
-    }
-
-    public function saveConnection(CctvService $service): void
-    {
-        $this->authorize('update', [CctvConfiguration::class, $this->dataKapal]);
-        $this->runAction(function () use ($service) {
-            $service->saveConfiguration($this->dataKapal->id, $this->only(['app_key', 'app_secret', 'is_active']));
-            $this->reset(['app_key', 'app_secret']);
-            $this->hasCredentials = true;
-            $this->notifySuccess('Koneksi CCTV disimpan.');
-        });
     }
 
     public function testConnection(CctvService $service, EzvizService $ezviz): void
@@ -144,8 +130,8 @@ class CctvSettings extends Component
         $this->authorize('update', [CctvConfiguration::class, $this->dataKapal]);
         $this->runAction(function () use ($service, $ezviz) {
             $config = $service->configuration($this->dataKapal->id);
-            if (! $config) {
-                throw new \DomainException('Simpan koneksi terlebih dahulu.');
+            if (! $config?->hasCredentials()) {
+                throw new \DomainException('Isi AppKey dan Secret pada form kamera terlebih dahulu.');
             }
             Cache::forget($ezviz->cacheKey($config));
             $ezviz->token($config);
@@ -164,10 +150,10 @@ class CctvSettings extends Component
         $this->resetValidation();
     }
 
-    public function cancelCamera(): void
+    public function resetCamera(): void
     {
         $this->authorize('update', [CctvConfiguration::class, $this->dataKapal]);
-        $this->reset(['camera', 'cameraId', 'hasStreamUrl']);
+        $this->reset(['camera', 'cameraId', 'hasStreamUrl', 'app_key', 'app_secret']);
         $this->resetValidation();
     }
 
@@ -178,9 +164,10 @@ class CctvSettings extends Component
             $this->authorize('update', $service->findCamera($this->cctvKapalIds(), $this->cameraId));
         }
         $this->runAction(function () use ($service) {
-            $this->validate(array_filter($this->rules(), fn ($key) => str_starts_with($key, 'camera.'), ARRAY_FILTER_USE_KEY));
-            $service->saveCamera(array_merge($this->camera, ['data_kapal_id' => $this->dataKapal->id]), $this->cctvKapalIds(), $this->cameraId);
-            $this->cancelCamera();
+            $this->validate();
+            $service->saveCamera(array_merge($this->camera, $this->only(['app_key', 'app_secret']), ['data_kapal_id' => $this->dataKapal->id]), $this->cctvKapalIds(), $this->cameraId);
+            $this->hasCredentials = $service->configuration($this->dataKapal->id)?->hasCredentials() ?? false;
+            $this->resetCamera();
             $this->resetPage('cameraPage');
             $this->notifySuccess('Data kamera disimpan.');
         });
@@ -207,7 +194,7 @@ class CctvSettings extends Component
         $this->runAction(function () use ($service) {
             $service->deleteCamera($this->cctvKapalIds(), $this->deleteId);
             if ($this->cameraId === $this->deleteId) {
-                $this->cancelCamera();
+                $this->resetCamera();
             }
             $this->closeDeleteModal();
             $this->resetPage('cameraPage');

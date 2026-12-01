@@ -70,8 +70,8 @@ class EzvizService
     public function liveUrl(CctvCamera $camera): string
     {
         $config = $camera->configuration;
-        if (! $camera->is_active || ! $config?->is_active) {
-            throw new DomainException('Kamera atau koneksi CCTV sedang dinonaktifkan.');
+        if (! $camera->is_active || ! $config?->hasCredentials()) {
+            throw new DomainException('Kamera dinonaktifkan atau kredensial EZVIZ proyek belum diisi.');
         }
         for ($attempt = 0; $attempt < 2; $attempt++) {
             $token = $this->token($config);

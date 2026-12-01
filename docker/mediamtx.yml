@@ -11,10 +11,22 @@
 api: yes
 apiAddress: :9997
 
+# API sengaja TANPA auth (user 'any' mendapat action 'api'): :9997 tidak
+# dipublish ke host dan hanya dapat dijangkau dari jaringan 'simpro'.
+# JANGAN pernah mempublikasikan :9997 tanpa menambahkan user ber-password.
+authInternalUsers:
+  - user: any
+    pass:
+    ips: []
+    permissions:
+      - action: publish
+      - action: read
+      - action: playback
+      - action: api
+
 hls: yes
 hlsAddress: :8888
 hlsVariant: mpegts
 
-paths:
-  all_others:
-    sourceOnDemand: yes
+# Tidak ada paths statis: path cam-{id} didaftarkan aplikasi lewat API dengan
+# source RTSP + sourceOnDemand, dan otomatis dibuat ulang saat live diminta.

@@ -59,82 +59,6 @@
 
     <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         <div class="xl:col-span-5 space-y-6">
-            {{-- Koneksi EZVIZ --}}
-            <form wire:submit="saveConnection" autocomplete="off" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
-                <div class="px-5 py-4 border-b border-gray-200 dark:border-gray-700 flex items-start justify-between gap-3">
-                    <div class="flex items-start gap-3 min-w-0">
-                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 0 1 2 2m4 0a6 6 0 0 1-7.743 5.743L11 17H9v2H7v2H4a1 1 0 0 1-1-1v-2.586a1 1 0 0 1 .293-.707l5.964-5.964A6 6 0 1 1 21 9Z" /></svg>
-                        </span>
-                        <div class="min-w-0">
-                            <h3 class="text-base font-semibold text-gray-900 dark:text-white">Koneksi EZVIZ</h3>
-                            <p class="text-xs text-gray-500 dark:text-gray-400">Dipakai kamera EZVIZ; disimpan terenkripsi, tidak pernah ditampilkan kembali.</p>
-                        </div>
-                    </div>
-                    <span class="inline-block shrink-0 rounded-full px-2.5 py-1 text-xs font-medium {{ $connectionStatus->badgeClass() }}">{{ $connectionStatus->label() }}</span>
-                </div>
-
-                <div class="p-5 space-y-4">
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        @foreach(['app_key' => 'AppKey', 'app_secret' => 'Secret'] as $field => $label)
-                            @php($status = $configuration?->credentialStatus($field) ?? \App\Enums\CctvCredentialStatus::Missing)
-                            <div wire:key="credential-{{ $field }}" class="flex items-center justify-between gap-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700/40 px-3 py-2">
-                                <span class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-200">
-                                    <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2Zm10-10V7a4 4 0 0 0-8 0v4h8Z" /></svg>
-                                    {{ $label }}
-                                </span>
-                                <span class="inline-block rounded-full px-2 py-0.5 text-[11px] font-medium {{ $status->badgeClass() }}">{{ $status->label() }}</span>
-                            </div>
-                        @endforeach
-                    </div>
-
-                    @if($canManage)
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div>
-                                <x-input-label for="cctv-app-key" value="AppKey" :required="!$hasCredentials" />
-                                <x-text-input id="cctv-app-key" type="password" wire:model.blur="app_key" autocomplete="new-password" placeholder="{{ $hasCredentials ? 'Kosongkan untuk mempertahankan' : 'Masukkan AppKey EZVIZ' }}" class="mt-1 block w-full" />
-                                <x-input-error :messages="$errors->get('app_key')" />
-                            </div>
-                            <div>
-                                <x-input-label for="cctv-app-secret" value="Secret" :required="!$hasCredentials" />
-                                <x-text-input id="cctv-app-secret" type="password" wire:model.blur="app_secret" autocomplete="new-password" placeholder="{{ $hasCredentials ? 'Kosongkan untuk mempertahankan' : 'Masukkan Secret EZVIZ' }}" class="mt-1 block w-full" />
-                                <x-input-error :messages="$errors->get('app_secret')" />
-                            </div>
-                        </div>
-
-                        <div class="flex items-center justify-between gap-3 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3">
-                            <div>
-                                <p class="text-sm font-medium text-gray-900 dark:text-white">Tampilkan di dashboard</p>
-                                <p class="text-xs text-gray-500 dark:text-gray-400">Nonaktifkan untuk menyembunyikan seluruh kamera proyek ini.</p>
-                            </div>
-                            <x-toggle-switch wire:click="$toggle('is_active')" target="$toggle" :active="$is_active" active-color="emerald" role="switch" :aria-checked="$is_active ? 'true' : 'false'" title="Tampilkan CCTV proyek di dashboard" />
-                        </div>
-                    @endif
-
-                    <p class="text-xs text-gray-500 dark:text-gray-400">Gunakan AppKey dan Secret dari portal EZVIZ, bukan access token sementara. HLS bergantung pada dukungan perangkat dan layanan akun; aplikasi tidak mengubah enkripsi kamera.</p>
-                </div>
-
-                @if($canManage)
-                    <div class="flex flex-col sm:flex-row items-center justify-between gap-3 bg-gray-50 dark:bg-gray-900/40 border-t border-gray-200 dark:border-gray-700 px-5 py-4">
-                        <x-cancel-button wire:click="cancel" target="cancel" class="w-full sm:w-auto" />
-                        <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-                            <x-loading-button wire:click="testConnection" target="testConnection" variant="secondary" loadingText="Menguji..." class="w-full sm:w-auto" title="Uji koneksi tersimpan">
-                                <x-slot:icon>
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7Z" /></svg>
-                                </x-slot:icon>
-                                Uji Koneksi
-                            </x-loading-button>
-                            <x-loading-button type="submit" target="saveConnection" loadingText="Menyimpan..." class="w-full sm:w-auto" title="Simpan koneksi">
-                                <x-slot:icon>
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
-                                </x-slot:icon>
-                                Simpan Koneksi
-                            </x-loading-button>
-                        </div>
-                    </div>
-                @endif
-            </form>
-
             {{-- Form kamera --}}
             @if($canManage)
                 <form wire:submit="saveCamera" wire:key="camera-editor-{{ $cameraId ?? 'new' }}" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border {{ $cameraId ? 'border-blue-300 dark:border-blue-700 ring-2 ring-blue-500/20' : 'border-gray-200 dark:border-gray-700' }} overflow-hidden">
@@ -173,10 +97,49 @@
                                     <x-text-input id="cctv-channel" type="number" min="1" max="65535" wire:model.blur="camera.channel_no" placeholder="Contoh: 1" class="mt-1 block w-full" />
                                     <x-input-error :messages="$errors->get('camera.channel_no') ?: $errors->get('channel_no')" />
                                 </div>
+                                <div>
+                                    <x-input-label for="cctv-app-key" value="AppKey" :required="!$hasCredentials" />
+                                    <div class="relative mt-1">
+                                        <x-text-input id="cctv-app-key" type="password" wire:model.blur="app_key" autocomplete="new-password" placeholder="{{ $hasCredentials ? 'Kosongkan untuk mempertahankan' : 'Masukkan AppKey EZVIZ' }}" class="block w-full {{ $hasCredentials ? 'pr-10' : '' }}" />
+                                        @if($hasCredentials)
+                                            <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none" title="AppKey sudah tersimpan terenkripsi">
+                                                <svg class="w-5 h-5 text-green-500 dark:text-green-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                            </div>
+                                        @endif
+                                    </div>
+                                    <x-input-error :messages="$errors->get('app_key')" />
+                                </div>
+                                <div>
+                                    <x-input-label for="cctv-app-secret" value="Secret" :required="!$hasCredentials" />
+                                    <div class="relative mt-1">
+                                        <x-text-input id="cctv-app-secret" type="password" wire:model.blur="app_secret" autocomplete="new-password" placeholder="{{ $hasCredentials ? 'Kosongkan untuk mempertahankan' : 'Masukkan Secret EZVIZ' }}" class="block w-full {{ $hasCredentials ? 'pr-10' : '' }}" />
+                                        @if($hasCredentials)
+                                            <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none" title="Secret sudah tersimpan terenkripsi">
+                                                <svg class="w-5 h-5 text-green-500 dark:text-green-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                            </div>
+                                        @endif
+                                    </div>
+                                    <x-input-error :messages="$errors->get('app_secret')" />
+                                </div>
+                                <div class="sm:col-span-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                                    <p class="text-xs text-gray-500 dark:text-gray-400">Kredensial akun dipakai semua kamera EZVIZ proyek ini; disimpan terenkripsi dan tidak pernah ditampilkan kembali.</p>
+                                    @if($hasCredentials)
+                                        <x-loading-button wire:click="testConnection" target="testConnection" variant="secondary" size="sm" loadingText="Menguji..." title="Uji koneksi tersimpan" class="shrink-0">
+                                            Uji Koneksi
+                                        </x-loading-button>
+                                    @endif
+                                </div>
                             @else
                                 <div class="sm:col-span-2">
                                     <x-input-label for="cctv-stream-url" value="URL Stream (RTSP)" :required="!$hasStreamUrl" />
-                                    <x-text-input id="cctv-stream-url" type="password" wire:model.blur="camera.stream_url" autocomplete="off" placeholder="{{ $hasStreamUrl ? 'Kosongkan untuk mempertahankan URL tersimpan' : 'Contoh: rtsp://admin:pass@192.168.1.64:554/Streaming/Channels/101' }}" class="mt-1 block w-full font-mono" />
+                                    <div class="relative mt-1">
+                                        <x-text-input id="cctv-stream-url" type="password" wire:model.blur="camera.stream_url" autocomplete="off" placeholder="{{ $hasStreamUrl ? 'Kosongkan untuk mempertahankan URL tersimpan' : 'Contoh: rtsp://admin:pass@192.168.1.64:554/Streaming/Channels/101' }}" class="block w-full font-mono {{ $hasStreamUrl ? 'pr-10' : '' }}" />
+                                        @if($hasStreamUrl)
+                                            <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none" title="URL stream sudah tersimpan terenkripsi">
+                                                <svg class="w-5 h-5 text-green-500 dark:text-green-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                            </div>
+                                        @endif
+                                    </div>
                                     <x-input-error :messages="$errors->get('camera.stream_url') ?: $errors->get('stream_url')" />
                                     <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Disimpan terenkripsi. Gateway media menarik stream ini saat tayangan diminta.</p>
                                 </div>
@@ -192,7 +155,10 @@
                     </div>
 
                     <div class="flex flex-col sm:flex-row items-center justify-between gap-3 bg-gray-50 dark:bg-gray-900/40 border-t border-gray-200 dark:border-gray-700 px-5 py-4">
-                        <x-cancel-button wire:click="cancelCamera" target="cancelCamera" class="w-full sm:w-auto" />
+                        <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                            <x-cancel-button wire:click="back" target="back" label="Kembali" class="w-full sm:w-auto" />
+                            <x-cancel-button wire:click="resetCamera" target="resetCamera" label="Reset" class="w-full sm:w-auto" />
+                        </div>
                         <x-loading-button type="submit" target="saveCamera" loadingText="Menyimpan..." class="w-full sm:w-auto" title="Simpan kamera">
                             <x-slot:icon>
                                 <x-icon name="video-camera" class="w-4 h-4" />
@@ -227,8 +193,8 @@
                     @forelse($cameras as $row)
                         @php($cameraStatus = $row->status())
                         @php($rowVendor = $row->vendor ?? \App\Enums\CctvVendor::Ezviz)
-                        @php($liveReady = ($rowVendor->usesCloudAccount() ? $configuration?->is_active === true : $gatewayReady) && auth()->user()->can('watch', $row))
-                        @php($liveTitle = ! $row->is_active ? 'Aktifkan kamera untuk menonton live' : ($rowVendor->usesCloudAccount() ? ($configuration?->is_active ? 'Tonton live kamera' : 'Aktifkan koneksi proyek untuk menonton live') : ($gatewayReady ? 'Tonton live kamera' : 'Gateway media belum dikonfigurasi')))
+                        @php($liveReady = ($rowVendor->usesCloudAccount() ? $hasCredentials : $gatewayReady) && auth()->user()->can('watch', $row))
+                        @php($liveTitle = ! $row->is_active ? 'Aktifkan kamera untuk menonton live' : ($rowVendor->usesCloudAccount() ? ($hasCredentials ? 'Tonton live kamera' : 'Isi kredensial EZVIZ untuk menonton live') : ($gatewayReady ? 'Tonton live kamera' : 'Gateway media belum dikonfigurasi')))
                         <article wire:key="settings-camera-{{ $row->id }}" x-data="cctvPlayer" class="group min-w-0 overflow-hidden rounded-xl border transition-shadow hover:shadow-md {{ $cameraId === $row->id ? 'border-blue-400 ring-2 ring-blue-500/30 dark:border-blue-600' : 'border-gray-200 dark:border-gray-700' }}">
                             <div class="relative aspect-video bg-black">
                                 <div class="absolute inset-0" wire:ignore>
@@ -256,7 +222,7 @@
                             </div>
                             <div class="p-4">
                                 <h4 class="font-semibold text-gray-900 dark:text-white break-words">{{ $row->name }}</h4>
-                                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ $row->is_active ? ($rowVendor->usesCloudAccount() ? 'Ditampilkan saat koneksi proyek aktif' : 'Ditampilkan saat gateway media aktif') : 'Disembunyikan dari dashboard' }}</p>
+                                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ $row->is_active ? ($rowVendor->usesCloudAccount() ? 'Siap ditampilkan di dashboard' : 'Ditampilkan saat gateway media aktif') : 'Disembunyikan dari dashboard' }}</p>
                                 @if($canWatch || $canManage)
                                     <div class="mt-4 space-y-2">
                                         @if($canWatch)

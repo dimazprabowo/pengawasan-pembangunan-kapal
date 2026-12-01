@@ -13,7 +13,6 @@ return new class extends Migration
             $table->foreignId('data_kapal_id')->unique()->constrained('data_kapal')->cascadeOnDelete();
             $table->text('app_key')->nullable();
             $table->text('app_secret')->nullable();
-            $table->boolean('is_active')->default(false);
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
