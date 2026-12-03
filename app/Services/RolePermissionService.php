@@ -73,11 +73,13 @@ class RolePermissionService
      */
     public function buildPermissionGroups(): array
     {
+        // Urutan & nama grup mengikuti struktur sidebar (HasMenuItems):
+        // grup sub-menu memakai format "Menu - Submenu".
         $groupMapping = [
             'Dashboard' => [
                 ['name' => 'dashboard_view', 'label' => 'Lihat Dashboard'],
             ],
-            'Owner' => [
+            'Master Data - Owner' => [
                 ['name' => 'owners_view',         'label' => 'Lihat Owner'],
                 ['name' => 'owners_create',       'label' => 'Tambah Owner'],
                 ['name' => 'owners_update',       'label' => 'Edit Owner'],
@@ -85,7 +87,7 @@ class RolePermissionService
                 ['name' => 'owners_export_excel', 'label' => 'Export Excel Owner'],
                 ['name' => 'owners_export_pdf',   'label' => 'Export PDF Owner'],
             ],
-            'Data Proyek' => [
+            'Master Data - Data Proyek' => [
                 ['name' => 'data_kapal_view',              'label' => 'Lihat Data Proyek'],
                 ['name' => 'data_kapal_create',            'label' => 'Tambah Data Proyek'],
                 ['name' => 'data_kapal_update',            'label' => 'Edit Data Proyek'],
@@ -96,7 +98,7 @@ class RolePermissionService
                 ['name' => 'data_kapal_export_excel',      'label' => 'Export Excel Data Proyek'],
                 ['name' => 'data_kapal_export_pdf',        'label' => 'Export PDF Data Proyek'],
             ],
-            'Data Umum' => [
+            'Master Data - Data Umum' => [
                 ['name' => 'proyek_data_view',   'label' => 'Lihat Data Umum'],
                 ['name' => 'proyek_data_create', 'label' => 'Tambah Data Umum'],
                 ['name' => 'proyek_data_update', 'label' => 'Edit Data Umum'],
@@ -130,7 +132,7 @@ class RolePermissionService
                 ['name' => 'rapat_jenis_update', 'label' => 'Edit Jenis Rapat'],
                 ['name' => 'rapat_jenis_delete', 'label' => 'Hapus Jenis Rapat'],
             ],
-            'Galangan' => [
+            'Master Data - Galangan' => [
                 ['name' => 'galangan_view',         'label' => 'Lihat Galangan'],
                 ['name' => 'galangan_create',       'label' => 'Tambah Galangan'],
                 ['name' => 'galangan_update',       'label' => 'Edit Galangan'],
@@ -138,7 +140,7 @@ class RolePermissionService
                 ['name' => 'galangan_export_excel', 'label' => 'Export Excel Galangan'],
                 ['name' => 'galangan_export_pdf',   'label' => 'Export PDF Galangan'],
             ],
-            'Kelembaban' => [
+            'Master Data - Kelembaban' => [
                 ['name' => 'kelembaban_view',         'label' => 'Lihat Kelembaban'],
                 ['name' => 'kelembaban_create',       'label' => 'Tambah Kelembaban'],
                 ['name' => 'kelembaban_update',       'label' => 'Edit Kelembaban'],
@@ -146,7 +148,7 @@ class RolePermissionService
                 ['name' => 'kelembaban_export_excel', 'label' => 'Export Excel Kelembaban'],
                 ['name' => 'kelembaban_export_pdf',   'label' => 'Export PDF Kelembaban'],
             ],
-            'Cuaca' => [
+            'Master Data - Cuaca' => [
                 ['name' => 'cuaca_view',         'label' => 'Lihat Cuaca'],
                 ['name' => 'cuaca_create',       'label' => 'Tambah Cuaca'],
                 ['name' => 'cuaca_update',       'label' => 'Edit Cuaca'],
@@ -154,39 +156,10 @@ class RolePermissionService
                 ['name' => 'cuaca_export_excel', 'label' => 'Export Excel Cuaca'],
                 ['name' => 'cuaca_export_pdf',   'label' => 'Export PDF Cuaca'],
             ],
-            'CCTV' => [
-                ['name' => 'cctv_view', 'label' => 'Lihat Pengaturan CCTV'],
-                ['name' => 'cctv_update', 'label' => 'Kelola Koneksi dan Kamera'],
-                ['name' => 'cctv_watch', 'label' => 'Tonton CCTV Dashboard'],
-            ],
-            'Konfigurasi System' => [
-                ['name' => 'configuration_view',         'label' => 'Lihat Konfigurasi'],
-                ['name' => 'configuration_update',       'label' => 'Edit Konfigurasi'],
-                ['name' => 'configuration_export_excel', 'label' => 'Export Excel Konfigurasi'],
-                ['name' => 'configuration_export_pdf',   'label' => 'Export PDF Konfigurasi'],
-            ],
-            'Manajemen User' => [
-                ['name' => 'users_view',         'label' => 'Lihat User'],
-                ['name' => 'users_create',       'label' => 'Tambah User'],
-                ['name' => 'users_update',       'label' => 'Edit User'],
-                ['name' => 'users_delete',       'label' => 'Hapus User'],
-                ['name' => 'users_export_excel', 'label' => 'Export Excel User'],
-                ['name' => 'users_export_pdf',   'label' => 'Export PDF User'],
-                ['name' => 'users_impersonate',  'label' => 'Impersonate User'],
-            ],
-            'Manajemen Owner Sendiri' => [
-                ['name' => 'manage_own_owner', 'label' => 'Kelola Owner Sendiri'],
-            ],
-            'Roles & Permissions' => [
-                ['name' => 'roles_view',         'label' => 'Lihat Roles'],
-                ['name' => 'roles_create',       'label' => 'Tambah Role'],
-                ['name' => 'roles_update',       'label' => 'Edit Role'],
-                ['name' => 'roles_delete',       'label' => 'Hapus Role'],
-                ['name' => 'roles_export_excel', 'label' => 'Export Excel Roles'],
-                ['name' => 'roles_export_pdf',   'label' => 'Export PDF Roles'],
-            ],
-            'Notifikasi' => [
+            'Notifikasi - Kotak Masuk' => [
                 ['name' => 'notifications_view', 'label' => 'Lihat Notifikasi'],
+            ],
+            'Notifikasi - Kirim Notifikasi' => [
                 ['name' => 'notifications_send', 'label' => 'Kirim Notifikasi'],
             ],
             'Chat' => [
@@ -207,6 +180,38 @@ class RolePermissionService
                 ['name' => 'laporan_export_pdf',          'label' => 'Export PDF Laporan'],
                 ['name' => 'laporan_view_all_data_kapal', 'label' => 'Laporan View All Data Proyek'],
                 ['name' => 'laporan_nc_update',           'label' => 'Kelola NC (status & file)'],
+            ],
+            'Pengaturan - CCTV' => [
+                ['name' => 'cctv_view', 'label' => 'Lihat Pengaturan CCTV'],
+                ['name' => 'cctv_update', 'label' => 'Kelola Koneksi dan Kamera'],
+                ['name' => 'cctv_watch', 'label' => 'Tonton CCTV Dashboard'],
+            ],
+            'Pengaturan - Konfigurasi System' => [
+                ['name' => 'configuration_view',         'label' => 'Lihat Konfigurasi'],
+                ['name' => 'configuration_update',       'label' => 'Edit Konfigurasi'],
+                ['name' => 'configuration_export_excel', 'label' => 'Export Excel Konfigurasi'],
+                ['name' => 'configuration_export_pdf',   'label' => 'Export PDF Konfigurasi'],
+            ],
+            'Pengaturan - Manajemen User' => [
+                ['name' => 'users_view',         'label' => 'Lihat User'],
+                ['name' => 'users_create',       'label' => 'Tambah User'],
+                ['name' => 'users_update',       'label' => 'Edit User'],
+                ['name' => 'users_delete',       'label' => 'Hapus User'],
+                ['name' => 'users_export_excel', 'label' => 'Export Excel User'],
+                ['name' => 'users_export_pdf',   'label' => 'Export PDF User'],
+                ['name' => 'users_impersonate',  'label' => 'Impersonate User'],
+            ],
+            'Pengaturan - Roles & Permissions' => [
+                ['name' => 'roles_view',         'label' => 'Lihat Roles'],
+                ['name' => 'roles_create',       'label' => 'Tambah Role'],
+                ['name' => 'roles_update',       'label' => 'Edit Role'],
+                ['name' => 'roles_delete',       'label' => 'Hapus Role'],
+                ['name' => 'roles_export_excel', 'label' => 'Export Excel Roles'],
+                ['name' => 'roles_export_pdf',   'label' => 'Export PDF Roles'],
+            ],
+            // Bukan item sidebar — permission halaman Profile (Kelola Owner Sendiri)
+            'Manajemen Owner Sendiri' => [
+                ['name' => 'manage_own_owner', 'label' => 'Kelola Owner Sendiri'],
             ],
         ];
 
