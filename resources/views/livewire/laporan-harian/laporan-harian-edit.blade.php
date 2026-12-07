@@ -38,8 +38,9 @@
                         localStorage.removeItem(draftKey);
                     } else {
                         props.forEach(function (p) { if (d[p] !== undefined) { $wire.set(p, d[p]); dirty = true; } });
-                        if (d.foto) { $wire.set('foto', d.foto); }
-                        if (d.ncFoto) { $wire.set('ncFoto', d.ncFoto); }
+                        if (d.foto) { $wire.set('foto', d.foto); dirty = true; }
+                        if (d.ncFoto) { $wire.set('ncFoto', d.ncFoto); dirty = true; }
+                        if (d.laporanExternal) { $wire.set('laporanExternal', d.laporanExternal); dirty = true; }
                     }
                 } catch (e) {}
             }
@@ -58,6 +59,11 @@
                         Object.keys($wire.get('foto') || {}).forEach(function (k) { payload.foto[k] = { file: null, cropData: null, is_cropped: false }; });
                         payload.ncFoto = {};
                         Object.keys($wire.get('ncFoto') || {}).forEach(function (k) { payload.ncFoto[k] = { file: null, cropData: null, is_cropped: false }; });
+                        payload.laporanExternal = {};
+                        let ext = $wire.get('laporanExternal') || {};
+                        Object.keys(ext).forEach(function (d) {
+                            payload.laporanExternal[d] = (ext[d] || []).map(function (r) { let c = Object.assign({}, r); c.file = null; return c; });
+                        });
                         localStorage.setItem(draftKey, JSON.stringify(payload));
                         draftSavedAt = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
                         draftState = 'saved';
@@ -65,6 +71,9 @@
                 }, 1200);
             };
             props.forEach(function (p) { $wire.$watch(p, save); });
+            $wire.$watch('foto', save);
+            $wire.$watch('ncFoto', save);
+            $wire.$watch('laporanExternal', save);
 
             $wire.$watch('autoSave', function (v) { if (! v) { localStorage.removeItem(draftKey); draftState = 'idle'; } });
         })();
@@ -123,7 +132,7 @@
     {{-- Data Proyek Info Card --}}
     <x-data-kapal-info-card :data-kapal="$dataKapal" />
 
-    <form wire:submit="save" x-on:submit="localStorage.removeItem(draftKey)">
+    <form wire:submit="save">
         <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 mb-6">
             {{-- Card Header --}}
             <div class="px-5 py-3 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">

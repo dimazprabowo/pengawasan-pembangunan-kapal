@@ -10,6 +10,7 @@ use App\Models\DataKapal;
 use App\Models\KurvaSWorkGroup;
 use App\Models\LaporanBulanan;
 use App\Services\FilePathService;
+use App\Services\KontrakPeriodeService;
 use App\Services\KurvaSService;
 use App\Services\LaporanBulananService;
 use App\Services\QueueStatusService;
@@ -222,7 +223,7 @@ class LaporanBulananIndex extends Component
         );
     }
 
-    public function render(LaporanBulananService $service, KurvaSService $kurvaSService, QueueStatusService $queueStatusService)
+    public function render(LaporanBulananService $service, KurvaSService $kurvaSService, QueueStatusService $queueStatusService, KontrakPeriodeService $periodeService)
     {
         $chartData = [];
         $progressHistory = [];
@@ -262,6 +263,12 @@ class LaporanBulananIndex extends Component
             'workGroupsForHistory' => $workGroupsForHistory,
             'totalRencana' => $totalRencana,
             'totalAktual' => $totalAktual,
+            'adendumBulanNomor' => $this->dataKapal
+                ? collect($periodeService->getGlobalBulanList($this->dataKapal))
+                    ->filter(fn ($b) => isset($b['adendum_nomor']))
+                    ->mapWithKeys(fn ($b) => [$b['bulan_ke'] => $b['adendum_nomor']])
+                    ->all()
+                : [],
         ]);
     }
 }

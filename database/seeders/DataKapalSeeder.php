@@ -6,6 +6,7 @@ use App\Enums\DataKapalStatus;
 use App\Models\DataKapal;
 use App\Models\Galangan;
 use App\Models\Owner;
+use App\Models\ProyekFolder;
 use Illuminate\Database\Seeder;
 
 class DataKapalSeeder extends Seeder
@@ -77,17 +78,41 @@ class DataKapalSeeder extends Seeder
                 'nomor_kontrak_pengawas' => 'Sperj.215/UM.301/BKI-2025',
                 'nomor_kontrak_gambar' => 'DWG-CB50/2025/021',
                 'status' => DataKapalStatus::Active,
-                // Proyek BERJALAN: kontrak 100 hari, sudah berjalan 88 hari —
-                // aktual ter-seed ±88% (lihat LaporanMingguanSeeder).
-                'tanggal_mulai_pelaksanaan' => now()->subDays(88)->toDateString(),
+                // Skenario ADENDUM: kontrak 100 hari baru saja berakhir (~2 hari
+                // lalu) tapi realisasi hanya ±88% — sisa pekerjaan dibiayai
+                // adendum (lihat LaporanMingguanSeeder + KurvaSAdendumSeeder).
+                'tanggal_mulai_pelaksanaan' => now()->subDays(102)->toDateString(),
                 'waktu_pelaksanaan_hari' => 100,
             ],
         ];
 
-        // Cukup 2 proyek: satu per owner (owner ke-i dapat proyek ke-i).
-        foreach ($owners as $index => $owner) {
-            $data = $dataKapalData[$index] ?? null;
-            if (! $data) {
+        // Sister unit kedua — jenis & spesifikasi identik dengan Crew Boat
+        // 50 PAX (pembangunan 2 unit dalam satu proyek), nomor kontrak dan
+        // jadwal berbeda: mulai 2 minggu lebih lambat.
+        $sister = $dataKapalData[1];
+        $sister['nama'] = 'Crew Boat 50 PAX II';
+        $sister['nama_pekerjaan'] = 'Jasa Konsultansi Pengawas Pembangunan 1 Unit Crew Boat 50 PAX (Unit II)';
+        $sister['nomor_kontrak_galangan'] = 'BKI.CB50/PBG-2025/003';
+        $sister['nomor_kontrak_pengawas'] = 'Sperj.215/UM.301/BKI-2025-II';
+        $sister['nomor_kontrak_gambar'] = 'DWG-CB50/2025/022';
+        $sister['tanggal_mulai_pelaksanaan'] = now()->subDays(74)->toDateString();
+        $dataKapalData[] = $sister;
+
+        // Dua proyek (folder): proyek pertama 1 kapal, proyek kedua 2 kapal
+        // sister (jenis sama). Semua proyek wajib dalam folder (NOT NULL).
+        $folderCb22 = ProyekFolder::firstOrCreate(['name' => 'Crew Boat 22 PAX']);
+        $folderCb50 = ProyekFolder::firstOrCreate(['name' => 'Crew Boat 50 PAX']);
+        $folderByNama = [
+            'Crew Boat 22 PAX' => $folderCb22->id,
+            'Crew Boat 50 PAX' => $folderCb50->id,
+            'Crew Boat 50 PAX II' => $folderCb50->id,
+        ];
+
+        // Owner ke-i dapat proyek ke-i; sister unit memakai owner yang sama
+        // dengan unit pertamanya.
+        foreach ($dataKapalData as $index => $data) {
+            $owner = $owners[$index] ?? $owners[count($dataKapalData) - 2] ?? $owners->last();
+            if (! $owner) {
                 break;
             }
 
@@ -98,6 +123,7 @@ class DataKapalSeeder extends Seeder
                 ],
                 [
                     'galangan_id' => $galangans->random()->id,
+                    'proyek_folder_id' => $folderByNama[$data['nama']] ?? $folderCb22->id,
                     'deskripsi' => $data['deskripsi'],
                     'nama_pekerjaan' => $data['nama_pekerjaan'],
                     'nomor_kontrak_galangan' => $data['nomor_kontrak_galangan'],

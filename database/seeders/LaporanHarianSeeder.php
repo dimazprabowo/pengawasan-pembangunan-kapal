@@ -20,8 +20,6 @@ class LaporanHarianSeeder extends Seeder
     {
         $users = User::all();
         $dataKapals = DataKapal::all();
-        $cuacas = Cuaca::all();
-        $kelembabans = Kelembaban::all();
 
         if ($users->isEmpty()) {
             $this->command->warn('No users found. Please run UserSeeder first.');
@@ -42,7 +40,6 @@ class LaporanHarianSeeder extends Seeder
 
         $count = 0;
         foreach ($dataKapals as $dataKapal) {
-            $workGroups = KurvaSWorkGroup::where('data_kapal_id', $dataKapal->id)->orderBy('sort_order')->get();
             $tanggalMulai = $dataKapal->tanggal_mulai_pelaksanaan?->copy()->startOfDay()
                 ?? $today->copy()->subDays(14);
             $tanggalAkhir = $dataKapal->tanggal_selesai_pelaksanaan?->copy()->startOfDay();
@@ -50,38 +47,55 @@ class LaporanHarianSeeder extends Seeder
                 $tanggalAkhir = $today->copy();
             }
 
-            for ($tanggal = $tanggalMulai->copy(); $tanggal->lte($tanggalAkhir); $tanggal->addDay()) {
-                $i = (int) $tanggalMulai->diffInDays($tanggal);
-
-                $laporan = LaporanHarian::firstOrCreate(
-                    [
-                        'data_kapal_id' => $dataKapal->id,
-                        'tanggal_laporan' => $tanggal->format('Y-m-d'),
-                    ],
-                    [
-                        'user_id' => $users->get($i % $users->count())->id,
-                        'suhu' => 28 + ($i % 5),
-                        'cuaca_pagi_id' => $cuacas->isNotEmpty() ? $cuacas->get($i % $cuacas->count())->id : null,
-                        'kelembaban_pagi_id' => $kelembabans->isNotEmpty() ? $kelembabans->get($i % $kelembabans->count())->id : null,
-                        'cuaca_siang_id' => $cuacas->isNotEmpty() ? $cuacas->get(($i + 1) % $cuacas->count())->id : null,
-                        'kelembaban_siang_id' => $kelembabans->isNotEmpty() ? $kelembabans->get(($i + 1) % $kelembabans->count())->id : null,
-                        'cuaca_sore_id' => $cuacas->isNotEmpty() ? $cuacas->get(($i + 2) % $cuacas->count())->id : null,
-                        'kelembaban_sore_id' => $kelembabans->isNotEmpty() ? $kelembabans->get(($i + 2) % $kelembabans->count())->id : null,
-                    ]
-                );
-
-                if ($laporan->wasRecentlyCreated) {
-                    $this->seedAktivitas($laporan, $workGroups, $i);
-                    $this->seedPersonel($laporan, $i);
-                    $this->seedPeralatan($laporan, $i);
-                    $this->seedConsumable($laporan, $i);
-                    $this->seedLampiran($laporan, $i);
-                }
-                $count++;
-            }
+            $count += $this->seedForKapal($dataKapal, $tanggalMulai, $tanggalAkhir, $users);
         }
 
         $this->command->info("Laporan Harian seeded successfully ({$count} records).");
+    }
+
+    /**
+     * Seed laporan harian satu data kapal pada rentang tanggal apa pun
+     * (dipakai juga LaporanAdendumSeeder untuk rentang periode adendum).
+     * Mengembalikan jumlah tanggal yang disentuh (record existing dihitung).
+     */
+    public function seedForKapal(DataKapal $dataKapal, Carbon $tanggalMulai, Carbon $tanggalAkhir, Collection $users): int
+    {
+        $workGroups = KurvaSWorkGroup::where('data_kapal_id', $dataKapal->id)->orderBy('sort_order')->get();
+        $cuacas = Cuaca::all();
+        $kelembabans = Kelembaban::all();
+        $count = 0;
+
+        for ($tanggal = $tanggalMulai->copy()->startOfDay(); $tanggal->lte($tanggalAkhir); $tanggal->addDay()) {
+            $i = (int) $tanggalMulai->diffInDays($tanggal);
+
+            $laporan = LaporanHarian::firstOrCreate(
+                [
+                    'data_kapal_id' => $dataKapal->id,
+                    'tanggal_laporan' => $tanggal->format('Y-m-d'),
+                ],
+                [
+                    'user_id' => $users->get($i % $users->count())->id,
+                    'suhu' => 28 + ($i % 5),
+                    'cuaca_pagi_id' => $cuacas->isNotEmpty() ? $cuacas->get($i % $cuacas->count())->id : null,
+                    'kelembaban_pagi_id' => $kelembabans->isNotEmpty() ? $kelembabans->get($i % $kelembabans->count())->id : null,
+                    'cuaca_siang_id' => $cuacas->isNotEmpty() ? $cuacas->get(($i + 1) % $cuacas->count())->id : null,
+                    'kelembaban_siang_id' => $kelembabans->isNotEmpty() ? $kelembabans->get(($i + 1) % $kelembabans->count())->id : null,
+                    'cuaca_sore_id' => $cuacas->isNotEmpty() ? $cuacas->get(($i + 2) % $cuacas->count())->id : null,
+                    'kelembaban_sore_id' => $kelembabans->isNotEmpty() ? $kelembabans->get(($i + 2) % $kelembabans->count())->id : null,
+                ]
+            );
+
+            if ($laporan->wasRecentlyCreated) {
+                $this->seedAktivitas($laporan, $workGroups, $i);
+                $this->seedPersonel($laporan, $i);
+                $this->seedPeralatan($laporan, $i);
+                $this->seedConsumable($laporan, $i);
+                $this->seedLampiran($laporan, $i);
+            }
+            $count++;
+        }
+
+        return $count;
     }
 
     /**

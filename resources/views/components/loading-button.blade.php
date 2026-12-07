@@ -9,12 +9,12 @@
 
 @php
     $variants = [
-        'primary'   => 'bg-blue-600 hover:bg-blue-700 text-white focus:ring-blue-500',
-        'soft-primary' => 'bg-blue-50 hover:bg-blue-100 text-blue-600 hover:text-blue-700 dark:bg-blue-900/20 dark:hover:bg-blue-900/30 dark:text-blue-400 dark:hover:text-blue-300 focus:ring-blue-500',
-        'success'   => 'bg-emerald-600 hover:bg-emerald-700 text-white focus:ring-emerald-500',
-        'danger'    => 'bg-red-600 hover:bg-red-700 text-white focus:ring-red-500',
-        'warning'   => 'bg-yellow-600 hover:bg-yellow-700 text-white focus:ring-yellow-500',
-        'secondary' => 'bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 focus:ring-blue-500',
+        'primary'   => 'bg-blue-600 hover:bg-blue-700 text-white focus-visible:ring-blue-500',
+        'soft-primary' => 'bg-blue-50 hover:bg-blue-100 text-blue-600 hover:text-blue-700 dark:bg-blue-900/20 dark:hover:bg-blue-900/30 dark:text-blue-400 dark:hover:text-blue-300 focus-visible:ring-blue-500',
+        'success'   => 'bg-emerald-600 hover:bg-emerald-700 text-white focus-visible:ring-emerald-500',
+        'danger'    => 'bg-red-600 hover:bg-red-700 text-white focus-visible:ring-red-500',
+        'warning'   => 'bg-yellow-600 hover:bg-yellow-700 text-white focus-visible:ring-yellow-500',
+        'secondary' => 'bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 focus-visible:ring-blue-500',
     ];
 
     $sizes = [
@@ -45,7 +45,7 @@
     @endif
     {{ $attributes->merge([
         'type' => 'button',
-        'class' => "inline-flex items-center justify-center font-medium rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap {$variantClass} {$sizeClass}",
+        'class' => "inline-flex items-center justify-center font-medium rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-800 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap {$variantClass} {$sizeClass}",
     ]) }}
     @if($target)
         wire:loading.attr="disabled"

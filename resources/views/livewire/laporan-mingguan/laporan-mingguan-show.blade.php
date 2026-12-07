@@ -446,7 +446,7 @@
                         </div>
                         <div class="flex-1 min-w-0">
                             <p class="text-sm font-medium text-gray-900 dark:text-white truncate">{{ $lampiran->file_name }}</p>
-                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ number_format($lampiran->file_size / 1024, 1) }} KB • {{ $lampiran->laporanHarian->tanggal_laporan->format('d M Y') }}</p>
+                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ format_number_id($lampiran->file_size / 1024, 1) }} KB • {{ $lampiran->laporanHarian?->tanggal_laporan?->format('d M Y') }}</p>
                         </div>
                         @if($lampiran->isImage())
                             <button wire:click="previewLampiranHarian({{ $lampiran->id }})" 

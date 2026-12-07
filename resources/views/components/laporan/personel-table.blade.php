@@ -47,7 +47,7 @@
                         <td class="px-3 py-2 text-sm text-center text-gray-500 dark:text-gray-400">{{ $rIndex + 1 }}</td>
                         @if($readonly)
                             <td class="px-3 py-2 text-sm text-gray-900 dark:text-white">{{ $row['jabatan'] ?? '-' }}</td>
-                            <td class="px-3 py-2 text-sm text-gray-900 dark:text-white">{{ $row['jumlah'] ?? '-' }}</td>
+                            <td class="px-3 py-2 text-sm text-gray-900 dark:text-white">{{ isset($row['jumlah']) ? format_number_id($row['jumlah'], 0) : '-' }}</td>
                             <td class="px-3 py-2 text-sm text-gray-500 dark:text-gray-400">{{ $row['keterangan'] ?? '-' }}</td>
                         @else
                             <td class="px-3 py-2">

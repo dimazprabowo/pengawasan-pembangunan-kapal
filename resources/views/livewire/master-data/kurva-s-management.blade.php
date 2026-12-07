@@ -35,6 +35,9 @@
                  weekCount(gi, mi) {
                      return ((this._weeks[gi] || [])[mi] || []).length;
                  },
+                 fmt(v, d = 2) {
+                     return v.toFixed(d).replace('.', ',');
+                 },
                  updateBobot(gi, val) {
                      const b = [...this._bobots];
                      b[gi] = parseFloat(val) || 0;
@@ -441,6 +444,21 @@
             {{-- Body --}}
             <div class="flex-1 overflow-y-auto px-6 py-5 space-y-4">
 
+                {{-- Section: Kurva-S Utama — rencana kontrak awal (tidak dapat dihapus) --}}
+                <div class="border border-gray-200 dark:border-gray-600 rounded-lg" x-data="{ openUtama: true }">
+                    <button type="button" x-on:click="openUtama = !openUtama"
+                        class="w-full flex items-center gap-3 px-4 py-3 bg-gray-50 dark:bg-gray-700/60 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
+                        <svg class="w-4 h-4 flex-shrink-0 text-gray-500 dark:text-gray-400 transition-transform" :class="openUtama ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                        <span class="flex-1 text-left text-sm font-semibold text-gray-700 dark:text-gray-200">Kurva-S Utama — Kontrak Awal</span>
+                        <span class="flex-shrink-0 inline-flex items-center text-center px-2 py-0.5 text-xs font-medium rounded-full bg-gray-200 text-gray-600 dark:bg-gray-600 dark:text-gray-300">
+                            Tidak dapat dihapus
+                        </span>
+                    </button>
+                    <div x-show="openUtama" x-collapse>
+                        <div class="px-4 pb-4 pt-3 space-y-4">
+
                 {{-- Periode Pelaksanaan --}}
                 <div class="p-4 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 rounded-lg"
                     x-data="{ detailTab: 'minggu' }">
@@ -673,7 +691,7 @@
                                 'text-red-600 dark:text-red-400': Math.round(totalBobot * 100) > 10000,
                                 'text-yellow-600 dark:text-yellow-400': Math.round(totalBobot * 100) < 10000
                             }">
-                            <span x-text="totalBobot.toFixed(2) + '%'"></span>
+                            <span x-text="fmt(totalBobot) + '%'"></span>
                             <span x-show="Math.round(totalBobot * 100) === 10000"> ✓</span>
                             <span x-show="Math.round(totalBobot * 100) > 10000"> ↑</span>
                             <span x-show="Math.round(totalBobot * 100) < 10000 && totalBobot >= 0"> ↓</span>
@@ -735,7 +753,7 @@
                                         <input type="number" step="0.01" min="0" max="100"
                                             wire:model.unintrusive="workGroups.{{ $gi }}.bobot"
                                             data-bobot-gi="{{ $gi }}"
-                                            class="w-full pr-6 pl-2 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-blue-500 dark:bg-gray-700 dark:text-white text-right
+                                            class="no-spin w-full pr-6 pl-2 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-blue-500 dark:bg-gray-700 dark:text-white text-right tabular-nums
                                                 @error('workGroups.'.$gi.'.bobot') border-red-500 @enderror"
                                             placeholder="0.00">
                                         <span class="absolute right-1.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">%</span>
@@ -743,23 +761,23 @@
                                 </div>
 
                                 {{-- Σ rencana vs bobot — indikator ketercapaian bobot kategori (bandingkan pada presisi tampilan 2 desimal) --}}
-                                <span class="flex-shrink-0 inline-flex items-center gap-1 text-xs tabular-nums"
+                                <span class="flex-shrink-0 inline-flex items-center justify-end gap-1 text-xs tabular-nums w-20"
                                     :class="Math.round(sumRencana({{ $gi }}) * 100) > Math.round((_bobots[{{ $gi }}] || 0) * 100)
                                         ? 'text-red-600 dark:text-red-400 font-semibold'
                                         : (Math.round(sumRencana({{ $gi }}) * 100) === Math.round((_bobots[{{ $gi }}] || 0) * 100)
                                             ? 'text-green-600 dark:text-green-400'
                                             : 'text-yellow-600 dark:text-yellow-400')"
-                                    :title="'Total rencana terdistribusi: ' + sumRencana({{ $gi }}).toFixed(2) + '% dari bobot ' + (_bobots[{{ $gi }}] || 0).toFixed(2) + '%'">
+                                    :title="'Total rencana terdistribusi: ' + fmt(sumRencana({{ $gi }})) + '% dari bobot ' + fmt(_bobots[{{ $gi }}] || 0) + '%'">
                                     <svg x-show="syncing[{{ $gi }}]" x-cloak class="animate-spin w-3.5 h-3.5" fill="none" viewBox="0 0 24 24">
                                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
                                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/>
                                     </svg>
-                                    <span x-show="!syncing[{{ $gi }}]" x-text="'Σ ' + sumRencana({{ $gi }}).toFixed(2) + '%'"></span>
+                                    <span x-show="!syncing[{{ $gi }}]" x-text="'Σ ' + fmt(sumRencana({{ $gi }})) + '%'"></span>
                                 </span>
 
                                 <button type="button" wire:click="toggleGroup({{ $gi }})"
                                     wire:loading.attr="disabled" wire:target="toggleGroup({{ $gi }})"
-                                    class="flex-shrink-0 flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md transition-colors disabled:opacity-60
+                                    class="flex-shrink-0 flex items-center justify-center gap-1 w-24 px-2.5 py-1 text-xs font-medium rounded-md transition-colors disabled:opacity-60
                                         {{ $expandedGroupIdx === $gi
                                             ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'
                                             : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-600' }}"
@@ -777,7 +795,7 @@
 
                                 <button type="button" wire:click="requestDeleteGroup({{ $gi }})"
                                     wire:loading.attr="disabled" wire:target="requestDeleteGroup({{ $gi }})"
-                                    class="flex-shrink-0 text-gray-300 hover:text-red-500 dark:text-gray-600 dark:hover:text-red-400 transition-colors p-1 disabled:opacity-50"
+                                    class="flex-shrink-0 flex items-center justify-center w-8 p-1 text-gray-300 hover:text-red-500 dark:text-gray-600 dark:hover:text-red-400 transition-colors disabled:opacity-50"
                                     title="Hapus work group">
                                     <svg wire:loading.class="hidden" wire:target="requestDeleteGroup({{ $gi }})" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
@@ -825,7 +843,7 @@
                                                                 <input type="number" step="0.01" min="0" max="100"
                                                                     wire:model.unintrusive="workGroups.{{ $gi }}.months.{{ $mi }}.pct_rencana"
                                                                     data-pct-gi="{{ $gi }}" data-pct-wi="{{ $mi }}"
-                                                                    class="w-full pr-6 pl-2 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-blue-500 dark:bg-gray-700 dark:text-white text-right
+                                                                    class="no-spin w-full pr-6 pl-2 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-blue-500 dark:bg-gray-700 dark:text-white text-right tabular-nums
                                                                         @error('workGroups.'.$gi.'.months.'.$mi.'.pct_rencana') border-red-500 @enderror"
                                                                     placeholder="0.00">
                                                                 <span class="absolute right-1.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">%</span>
@@ -872,8 +890,8 @@
                                                                     : (Math.round(weekSum({{ $gi }}, {{ $mi }}) * 1000) === Math.round(monthPct({{ $gi }}, {{ $mi }}) * 1000)
                                                                         ? 'text-green-600 dark:text-green-400'
                                                                         : 'text-yellow-600 dark:text-yellow-400')"
-                                                                :title="'Σ mingguan ' + weekSum({{ $gi }}, {{ $mi }}).toFixed(3) + '% vs bulanan ' + monthPct({{ $gi }}, {{ $mi }}).toFixed(2) + '% — merah bila melebihi'"
-                                                                x-text="'Σ ' + weekSum({{ $gi }}, {{ $mi }}).toFixed(3) + '%'">
+                                                                :title="'Σ mingguan ' + fmt(weekSum({{ $gi }}, {{ $mi }}), 3) + '% vs bulanan ' + fmt(monthPct({{ $gi }}, {{ $mi }})) + '% — merah bila melebihi'"
+                                                                x-text="'Σ ' + fmt(weekSum({{ $gi }}, {{ $mi }}), 3) + '%'">
                                                             </span>
                                                             <span x-show="weekCount({{ $gi }}, {{ $mi }}) === 0"
                                                                 class="text-[10px] text-gray-400 dark:text-gray-500 italic"
@@ -890,7 +908,7 @@
                                                         <span x-show="!(syncing[{{ $gi }}] && syncFrom[{{ $gi }}] !== undefined && {{ $mi }} >= syncFrom[{{ $gi }}])"
                                                             class="text-sm font-medium tabular-nums"
                                                             :class="cumulative({{ $gi }}, {{ $mi }}) > (_bobots[{{ $gi }}] || 0) + 0.01 ? 'text-red-600 dark:text-red-400' : 'text-gray-600 dark:text-gray-300'"
-                                                            x-text="cumulative({{ $gi }}, {{ $mi }}).toFixed(2) + '%'">
+                                                            x-text="fmt(cumulative({{ $gi }}, {{ $mi }})) + '%'">
                                                         </span>
                                                         <svg x-show="syncing[{{ $gi }}] && syncFrom[{{ $gi }}] !== undefined && {{ $mi }} >= syncFrom[{{ $gi }}]" x-cloak
                                                             class="animate-spin w-3.5 h-3.5 inline-block text-blue-500" fill="none" viewBox="0 0 24 24">
@@ -950,7 +968,7 @@
                                                                     <input type="number" step="0.001" min="0" max="100"
                                                                         wire:model.unintrusive="workGroups.{{ $gi }}.months.{{ $mi }}.weeks.{{ $wi }}.pct_rencana"
                                                                         data-week-gi="{{ $gi }}" data-week-mi="{{ $mi }}" data-week-wi="{{ $wi }}"
-                                                                        class="w-full pr-6 pl-2 py-1 text-xs border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-blue-500 dark:bg-gray-700 dark:text-white text-right tabular-nums
+                                                                        class="no-spin w-full pr-6 pl-2 py-1 text-xs border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-blue-500 dark:bg-gray-700 dark:text-white text-right tabular-nums
                                                                             @error('workGroups.'.$gi.'.months.'.$mi.'.weeks.'.$wi.'.pct_rencana') border-red-500 @enderror"
                                                                         placeholder="0.000">
                                                                     <span class="absolute right-1.5 top-1/2 -translate-y-1/2 text-gray-400 text-[10px]">%</span>
@@ -987,6 +1005,13 @@
                     <span wire:loading.remove wire:target="addWorkGroup">Tambah Work Group</span>
                     <span wire:loading wire:target="addWorkGroup">Menambahkan...</span>
                 </button>
+
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Section: Adendum (perpanjangan waktu kontrak) --}}
+                <livewire:master-data.kurva-s-adendum-management :data-kapal-id="$dataKapalId" wire:key="adendum-panel-{{ $dataKapalId }}" />
 
             </div>
 

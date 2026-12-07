@@ -50,7 +50,7 @@ class RekapDataKapalExport implements FromCollection, ShouldAutoSize, WithHeadin
             $dataKapal->galangan->nama ?? '-',
             $dataKapal->laporan_harian_count,
             $dataKapal->laporan_mingguan_count,
-            $dataKapal->progress_aktual !== null ? $dataKapal->progress_aktual.'%' : '-',
+            $dataKapal->progress_aktual !== null ? format_number_id($dataKapal->progress_aktual, 1, true).'%' : '-',
             $dataKapal->laporan_harian_max_tanggal_laporan
                 ? Carbon::parse($dataKapal->laporan_harian_max_tanggal_laporan)->format('d/m/Y')
                 : 'Belum ada',

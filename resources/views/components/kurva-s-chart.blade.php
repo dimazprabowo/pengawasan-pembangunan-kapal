@@ -48,14 +48,14 @@
             </div>
             <div class="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-3 border border-gray-200 dark:border-gray-600">
                 <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Total Rencana</p>
-                <p class="text-lg font-semibold text-blue-600 dark:text-blue-400">{{ number_format($total, 2) }}%</p>
+                <p class="text-lg font-semibold text-blue-600 dark:text-blue-400">{{ format_number_id($total, 2) }}%</p>
             </div>
             <div class="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-3 border border-gray-200 dark:border-gray-600">
                 <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Progress Aktual</p>
                 @if($aktual !== null)
-                    <p class="text-lg font-semibold text-blue-600 dark:text-blue-400">{{ number_format($aktual, 3) }}%</p>
+                    <p class="text-lg font-semibold text-blue-600 dark:text-blue-400">{{ format_number_id($aktual, 3) }}%</p>
                 @elseif($terkini !== null)
-                    <p class="text-lg font-semibold text-blue-600 dark:text-blue-400">{{ number_format($terkini, 3) }}%</p>
+                    <p class="text-lg font-semibold text-blue-600 dark:text-blue-400">{{ format_number_id($terkini, 3) }}%</p>
                 @else
                     <p class="text-lg font-semibold text-gray-400 dark:text-gray-500">—</p>
                 @endif
@@ -67,7 +67,7 @@
                         @if($deviasi >= 0) text-emerald-600 dark:text-emerald-400
                         @else text-red-600 dark:text-red-400
                         @endif">
-                        {{ $deviasi >= 0 ? '+' : '' }}{{ number_format($deviasi, 3) }}%
+                        {{ $deviasi >= 0 ? '+' : '' }}{{ format_number_id($deviasi, 3) }}%
                     </p>
                 @else
                     <p class="text-lg font-semibold text-gray-400 dark:text-gray-500">—</p>
@@ -100,6 +100,12 @@
                 <div class="w-2 h-2 rounded-full bg-emerald-500 -ml-1"></div>
                 <span class="text-xs text-gray-500 dark:text-gray-400">Aktual</span>
             </div>
+            @if(!empty($chartData['adendum_from']))
+            <div class="flex items-center gap-1.5">
+                <div class="w-4 h-3 rounded-sm bg-amber-400/40 border border-dashed border-amber-500"></div>
+                <span class="text-xs text-gray-500 dark:text-gray-400">Area Adendum</span>
+            </div>
+            @endif
         </div>
     @endif
 </div>

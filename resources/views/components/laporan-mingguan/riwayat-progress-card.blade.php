@@ -43,19 +43,29 @@
             },
             fmtPlan(v) {
                 // Rencana mingguan = hasil pembagian bulanan (maks 3 desimal, di-cut);
-                // rencana bulanan tetap 2 desimal.
+                // rencana bulanan tetap 2 desimal. Pemisah desimal Indonesia: koma.
                 return this.unitLabel === 'Minggu'
-                    ? (Math.round(v * 1000) / 1000).toString()
-                    : v.toFixed(2);
+                    ? (Math.round(v * 1000) / 1000).toString().replace('.', ',')
+                    : v.toFixed(2).replace('.', ',');
             },
             historyDeviation(wgId, weekIndex) {
                 return Math.round((this.historyKontribusi(wgId, weekIndex) - this.historyPlanKontribusi(wgId, weekIndex)) * 1000) / 1000;
             },
+            lastTotals(wgId) {
+                // total_per_work_group backend: plan = realisasi pra-adendum
+                // terakhir + Σ plan adendum terakhir (≈ bobot), tanpa adendum
+                // = Σ plan kontrak. Satu sumber perhitungan — jangan dijumlah
+                // ulang di sini.
+                const last = this.progressHistory[this.progressHistory.length - 1];
+                return last && last.total_per_work_group ? last.total_per_work_group[String(wgId)] : null;
+            },
             totalHistoryDeviation(wgId) {
-                return Math.round((this.totalHistoryKontribusi(wgId) - this.totalHistoryPlan(wgId)) * 1000) / 1000;
+                const t = this.lastTotals(wgId);
+                return t ? Math.round(t.deviation * 1000) / 1000 : 0;
             },
             totalHistoryPlan(wgId) {
-                return Math.round(this.progressHistory.reduce((s, h, i) => s + this.historyPlanKontribusi(wgId, i), 0) * 1000) / 1000;
+                const t = this.lastTotals(wgId);
+                return t ? Math.round(t.plan * 1000) / 1000 : 0;
             },
              totalHistoryKontribusi(wgId) { return Math.round(this.progressHistory.reduce((s, h, i) => s + this.historyKontribusi(wgId, i), 0) * 1000) / 1000; },
              totalWeekPlan(weekIndex) {
@@ -66,7 +76,11 @@
                  return Object.keys(this.bobots).reduce((s, wgId) => s + this.historyKontribusi(wgId, weekIndex), 0);
              },
              totalAllWeeksPlan() {
-                 return Math.round(this.progressHistory.reduce((s, h, i) => s + this.totalWeekPlan(i), 0) * 1000) / 1000;
+                 // Total rencana = kumulatif akhir seri tampil (kontrak
+                 // dijumlah sendiri, adendum berpangkal progress real) —
+                 // ~100%, bukan kontrak+adendum (112%).
+                 const last = this.progressHistory[this.progressHistory.length - 1];
+                 return last && last.cumulative_plan != null ? last.cumulative_plan : 0;
              },
              totalAllWeeksActual() {
                  return Math.round(this.progressHistory.reduce((s, h, i) => s + this.totalWeekActual(i), 0) * 1000) / 1000;
@@ -97,7 +111,7 @@
                         <th class="sm:sticky sm:left-[264px] z-20 bg-slate-200 dark:bg-slate-950 px-2 py-0.5 text-center align-middle font-semibold text-blue-800 dark:text-blue-300 w-[84px] min-w-[84px] border-r border-b-2 border-r-slate-300 border-b-blue-600 dark:border-r-slate-700 dark:border-b-blue-500">Physical<br>Progress</th>
                         <template x-for="(hist, weekIndex) in progressHistory" :key="'head-' + weekIndex">
                         <th class="bg-slate-100 dark:bg-slate-900 px-3 py-2 text-center font-semibold text-blue-800 dark:text-blue-300 min-w-[104px] border-r border-b-2 border-r-slate-200 border-b-blue-600 dark:border-r-slate-800 dark:border-b-blue-500">
-                            <div x-text="unitLabel + ' ' + (hist.unit_ke ?? hist.minggu_ke)"></div>
+                            <div x-text="unitLabel + ' ' + (hist.unit_ke ?? hist.minggu_ke) + (hist.adendum_nomor ? ' — Adendum ' + hist.adendum_nomor : '')"></div>
                             <div class="text-[10px] font-normal text-slate-500 dark:text-slate-400 whitespace-nowrap leading-tight">
                                 <div x-text="hist.periode_mulai || hist.created_at"></div>
                                 <div x-show="hist.periode_selesai" x-text="'s/d ' + (hist.periode_selesai || '')"></div>
@@ -127,7 +141,7 @@
                             {{ $wg['nama'] }}
                         </td>
                         <td rowspan="3" class="sm:sticky sm:left-[200px] z-10 bg-gray-50 dark:bg-gray-900 px-2 py-0.5 w-[64px] min-w-[64px] align-middle text-center tabular-nums font-medium text-gray-600 dark:text-gray-400 border-r border-gray-200 dark:border-gray-700 {{ $groupBorder }}">
-                            {{ rtrim(rtrim(number_format((float) $wg['bobot'], 2), '0'), '.') }}%
+                            {{ format_number_id((float) $wg['bobot'], 2, true) }}%
                         </td>
                         <td class="sm:sticky sm:left-[264px] z-10 bg-gray-50 dark:bg-gray-900 px-2 py-0.5 w-[84px] min-w-[84px] text-left text-gray-500 dark:text-gray-400 border-r border-gray-200 dark:border-gray-700 {{ $groupBorder }}">Rencana</td>
                         <template x-for="(hist, weekIndex) in progressHistory" :key="'p-{{ $wg['work_group_id'] }}-' + weekIndex">
@@ -159,7 +173,7 @@
                     {{-- Per Minggu --}}
                     <tr>
                         <td rowspan="3" colspan="2" class="sticky left-0 z-10 bg-gray-50 dark:bg-gray-900 px-3 py-2 align-middle font-bold text-gray-900 dark:text-white border-r border-t-2 border-r-gray-200 border-t-gray-300 dark:border-r-gray-700 dark:border-t-gray-600">Per {{ $unitLabel }}</td>
-                        <td rowspan="3" class="sm:sticky sm:left-[200px] z-10 bg-gray-50 dark:bg-gray-900 px-2 py-0.5 w-[64px] min-w-[64px] align-middle text-center tabular-nums font-bold text-gray-900 dark:text-white border-r border-t-2 border-r-gray-200 border-t-gray-300 dark:border-r-gray-700 dark:border-t-gray-600" x-text="totalBobot().toFixed(2) + '%'"></td>
+                        <td rowspan="3" class="sm:sticky sm:left-[200px] z-10 bg-gray-50 dark:bg-gray-900 px-2 py-0.5 w-[64px] min-w-[64px] align-middle text-center tabular-nums font-bold text-gray-900 dark:text-white border-r border-t-2 border-r-gray-200 border-t-gray-300 dark:border-r-gray-700 dark:border-t-gray-600" x-text="fmtPlan(totalBobot()) + '%'"></td>
                         <td class="sm:sticky sm:left-[264px] z-10 bg-gray-50 dark:bg-gray-900 px-2 py-0.5 w-[84px] min-w-[84px] text-left font-bold text-gray-900 dark:text-white border-r border-t-2 border-r-gray-200 border-t-gray-300 dark:border-r-gray-700 dark:border-t-gray-600">Rencana</td>
                         <template x-for="(hist, weekIndex) in progressHistory" :key="'wp-' + weekIndex">
                         <td class="px-2 py-0.5 text-center tabular-nums font-bold text-gray-900 dark:text-white border-t-2 border-gray-300 dark:border-gray-600" x-text="fmtPlan(hist.week_plan || 0) + '%'"></td>
@@ -187,7 +201,7 @@
                     {{-- Total Kumulatif --}}
                     <tr>
                         <td rowspan="3" colspan="2" class="sticky left-0 z-10 bg-gray-50 dark:bg-gray-900 px-3 py-2 align-middle font-bold text-gray-900 dark:text-white border-r border-t-2 border-r-gray-200 border-t-gray-300 dark:border-r-gray-700 dark:border-t-gray-600">Total Kumulatif</td>
-                        <td rowspan="3" class="sm:sticky sm:left-[200px] z-10 bg-gray-50 dark:bg-gray-900 px-2 py-0.5 w-[64px] min-w-[64px] align-middle text-center tabular-nums font-bold text-gray-900 dark:text-white border-r border-t-2 border-r-gray-200 border-t-gray-300 dark:border-r-gray-700 dark:border-t-gray-600" x-text="totalBobot().toFixed(2) + '%'"></td>
+                        <td rowspan="3" class="sm:sticky sm:left-[200px] z-10 bg-gray-50 dark:bg-gray-900 px-2 py-0.5 w-[64px] min-w-[64px] align-middle text-center tabular-nums font-bold text-gray-900 dark:text-white border-r border-t-2 border-r-gray-200 border-t-gray-300 dark:border-r-gray-700 dark:border-t-gray-600" x-text="fmtPlan(totalBobot()) + '%'"></td>
                         <td class="sm:sticky sm:left-[264px] z-10 bg-gray-50 dark:bg-gray-900 px-2 py-0.5 w-[84px] min-w-[84px] text-left font-bold text-gray-900 dark:text-white border-r border-t-2 border-r-gray-200 border-t-gray-300 dark:border-r-gray-700 dark:border-t-gray-600">Rencana</td>
                         <template x-for="(hist, weekIndex) in progressHistory" :key="'cp-' + weekIndex">
                         <td class="px-2 py-0.5 text-center tabular-nums font-bold text-gray-900 dark:text-white border-t-2 border-gray-300 dark:border-gray-600" x-text="fmtPlan(hist.cumulative_plan || 0) + '%'"></td>

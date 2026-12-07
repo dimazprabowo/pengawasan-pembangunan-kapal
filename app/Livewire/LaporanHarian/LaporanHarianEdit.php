@@ -628,6 +628,9 @@ class LaporanHarianEdit extends Component
 
             $this->notifySuccess($message);
 
+            // Beri tahu Alpine untuk menghapus draft lokal setelah berhasil disimpan
+            $this->dispatch('lh-clear-draft');
+
             $this->redirect(route('laporan-harian.show', [$this->dataKapal, $this->laporan]), navigate: true);
         } catch (AuthorizationException $e) {
             $this->notifyError('Anda tidak memiliki izin untuk mengupdate laporan ini.');

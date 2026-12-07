@@ -20,6 +20,11 @@ class DataKapalService
 {
     use SortsQuery;
 
+    /**
+     * @param  int|null  $folderScope  Scope folder: int = di dalam folder tsb;
+     *                                 null = global lintas folder (semua proyek
+     *                                 wajib berada di dalam folder).
+     */
     public function getFiltered(
         string $search = '',
         string $statusFilter = '',
@@ -27,10 +32,34 @@ class DataKapalService
         ?int $galanganFilter = null,
         int $perPage = 15,
         ?string $sortField = null,
-        string $sortDir = 'asc'
+        string $sortDir = 'asc',
+        ?int $folderScope = null
     ): LengthAwarePaginator {
-        $query = DataKapal::with(['owner', 'galangan', 'createdBy:id,name', 'updatedBy:id,name'])
-            ->withCount('laporanHarian')
+        $query = DataKapal::with(['owner', 'galangan', 'createdBy:id,name', 'updatedBy:id,name',
+            'kurvaSAdendums:id,data_kapal_id,nomor,tanggal_mulai,durasi_hari'])
+            ->withCount(['laporanHarian', 'kurvaSAdendums'])
+            ->when($folderScope !== null, fn ($q) => $q->where('proyek_folder_id', $folderScope));
+
+        $this->applyFilters($query, $search, $statusFilter, $ownerFilter, $galanganFilter);
+
+        $this->applySorting($query, [
+            'nama' => 'data_kapal.nama',
+            'laporan_harian_count' => 'laporan_harian_count',
+            'kurva_s_adendums_count' => 'kurva_s_adendums_count',
+            'status' => 'data_kapal.status',
+            'updated_at' => 'data_kapal.updated_at',
+        ], $sortField, $sortDir, 'nama', 'asc', 'data_kapal.id');
+
+        return $query->paginate($perPage);
+    }
+
+    /**
+     * Predicate search + filter halaman Data Proyek — dipakai getFiltered dan
+     * penghitung "matched" pada strip folder (ProyekFolderService).
+     */
+    public function applyFilters($query, string $search = '', string $statusFilter = '', ?int $ownerFilter = null, ?int $galanganFilter = null): void
+    {
+        $query
             ->when($search, function ($q) use ($search) {
                 $q->where(function ($q) use ($search) {
                     $q->where('nama', 'like', "%{$search}%")
@@ -51,15 +80,6 @@ class DataKapalService
             ->when($galanganFilter, function ($q) use ($galanganFilter) {
                 $q->where('galangan_id', $galanganFilter);
             });
-
-        $this->applySorting($query, [
-            'nama' => 'data_kapal.nama',
-            'laporan_harian_count' => 'laporan_harian_count',
-            'status' => 'data_kapal.status',
-            'updated_at' => 'data_kapal.updated_at',
-        ], $sortField, $sortDir, 'nama', 'asc', 'data_kapal.id');
-
-        return $query->paginate($perPage);
     }
 
     public function create(array $data): DataKapal
@@ -96,6 +116,90 @@ class DataKapalService
             ->all();
 
         return $normalized === [] ? null : $normalized;
+    }
+
+    /**
+     * Duplikat data kapal: semua kolom master ikut (kode regenerate unik,
+     * user stamps diisi user saat ini), file template di-copy ke path baru
+     * agar independen dari sumber, dan opsional rencana Kurva-S.
+     *
+     * Yang TIDAK ikut (riwayat/operasional per proyek): laporan harian/
+     * mingguan/bulanan/NC, register proyek (drawing, vendor, material,
+     * pengujian, rapat), progress aktual Kurva-S, dan mapping CCTV.
+     */
+    public function clone(DataKapal $source, array $options): DataKapal
+    {
+        return DB::transaction(function () use ($source, $options) {
+            $clone = $source->replicate(['kode', 'created_by', 'updated_by']);
+            $clone->nama = trim($options['nama']);
+            $clone->proyek_folder_id = $options['proyek_folder_id'];
+
+            // Template disimpan dulu kosong — file di-copy setelah id clone ada
+            $templatePaths = [];
+            foreach (array_keys(DataKapal::TEMPLATE_TIPES) as $tipe) {
+                $column = 'template_path_'.$tipe;
+                $templatePaths[$column] = $source->$column;
+                $clone->$column = null;
+            }
+            $clone->save();
+
+            foreach ($templatePaths as $column => $path) {
+                $newPath = $this->cloneTemplateFile($path, $clone);
+                if ($newPath) {
+                    $clone->update([$column => $newPath]);
+                }
+            }
+
+            if ($options['with_kurva_s'] ?? false) {
+                $this->cloneKurvaS($source, $clone);
+            }
+
+            return $clone->fresh();
+        });
+    }
+
+    /**
+     * Copy file template ke path baru milik clone — path sumber tidak dipakai
+     * bersama agar hapus template di salah satu tidak merusak yang lain.
+     */
+    private function cloneTemplateFile(?string $path, DataKapal $clone): ?string
+    {
+        if (! $path || ! Storage::disk()->exists($path)) {
+            return null;
+        }
+
+        $extension = pathinfo($path, PATHINFO_EXTENSION);
+        $newPath = dirname($path).'/template-'.$clone->id.'-'.time().'.'.$extension;
+        Storage::disk()->copy($path, $newPath);
+
+        return $newPath;
+    }
+
+    /**
+     * Clone rencana Kurva-S (work group + rencana bulanan & mingguan).
+     * Progress aktual tidak ikut — melekat pada laporan sumber.
+     */
+    private function cloneKurvaS(DataKapal $source, DataKapal $clone): void
+    {
+        $source->loadMissing(['kurvaSWorkGroups.kurvaSRencana', 'kurvaSWorkGroups.kurvaSRencanaMingguan']);
+
+        foreach ($source->kurvaSWorkGroups as $workGroup) {
+            $newWorkGroup = $clone->kurvaSWorkGroups()->create(
+                $workGroup->only(['nama', 'bobot', 'sort_order'])
+            );
+
+            foreach ($workGroup->kurvaSRencana as $rencana) {
+                $newWorkGroup->kurvaSRencana()->create(
+                    $rencana->only(['bulan_ke', 'pct_rencana', 'keterangan'])
+                );
+            }
+
+            foreach ($workGroup->kurvaSRencanaMingguan as $rencanaMingguan) {
+                $newWorkGroup->kurvaSRencanaMingguan()->create(
+                    $rencanaMingguan->only(['minggu_ke', 'pct_rencana'])
+                );
+            }
+        }
     }
 
     public function delete(DataKapal $dataKapal): bool

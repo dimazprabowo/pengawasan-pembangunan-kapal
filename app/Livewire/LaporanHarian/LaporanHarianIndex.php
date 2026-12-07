@@ -248,10 +248,13 @@ class LaporanHarianIndex extends Component
         return view('livewire.laporan-harian.laporan-harian-index', [
             'laporanList' => $laporanList,
             'mingguOptions' => collect($periodeService->getMingguList($this->dataKapal))
+                ->merge($periodeService->getAdendumMingguList($this->dataKapal))
                 ->when($this->allowedMingguKe($periodeService) !== null, fn ($c) => $c->filter(fn ($m) => in_array($m['minggu_ke'], $this->allowedMingguKe($periodeService), true)))
-                ->map(fn ($m) => ['value' => $m['minggu_ke'], 'label' => 'Minggu ke-'.$m['minggu_ke'].' ('.$m['label'].')'])->all(),
-            'bulanOptions' => collect($periodeService->getBulanList($this->dataKapal))
-                ->map(fn ($b) => ['value' => $b['bulan_ke'], 'label' => 'Bulan ke-'.$b['bulan_ke'].' ('.$b['label'].')'])->all(),
+                ->map(fn ($m) => ['value' => $m['minggu_ke'], 'label' => 'Minggu ke-'.$m['minggu_ke'].' ('.$m['label'].')'
+                    .(isset($m['adendum_nomor']) ? ' — Adendum '.$m['adendum_nomor'] : '')])->all(),
+            'bulanOptions' => collect($periodeService->getGlobalBulanList($this->dataKapal))
+                ->map(fn ($b) => ['value' => $b['bulan_ke'], 'label' => 'Bulan ke-'.$b['bulan_ke'].' ('.$b['label'].')'
+                    .(isset($b['adendum_nomor']) ? ' — Adendum '.$b['adendum_nomor'] : '')])->all(),
             'queueStatus' => $queueStatus,
             'needsPoll' => $queueStatus['pending'] > 0
                 || $laporanList->getCollection()->contains(fn ($l) => $l->isDocProcessing() || $l->isPdfProcessing()),

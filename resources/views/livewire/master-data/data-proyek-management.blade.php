@@ -14,11 +14,11 @@
     <div class="mb-6">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div class="flex items-center gap-2 min-w-0">
-                <a href="{{ route('master-data.data-kapal') }}" wire:navigate
+                <a href="{{ route('master-data.data-kapal', ['folder' => $dataKapal->proyekFolder->getRouteKey()]) }}" wire:navigate
                     x-data="{ loading: false }" x-on:click="loading = true"
                     x-bind:class="loading ? 'opacity-75 pointer-events-none' : ''"
                     class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors"
-                    title="Kembali ke Data Proyek">
+                    title="Kembali ke folder {{ $dataKapal->proyekFolder->name }}">
                     <svg x-show="!loading" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
                     </svg>

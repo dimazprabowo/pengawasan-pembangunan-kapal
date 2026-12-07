@@ -21,7 +21,7 @@ return new class extends Migration
             $table->text('ringkasan')->nullable();
             // BAB 3.2 problem & rekomendasi = tarikan otomatis dari rekap NC (tidak disimpan).
             $table->unsignedSmallInteger('bulan_ke')
-                ->comment('Nomor bulan konstruksi (referensi ke kurva_s_rencana)');
+                ->comment('Nomor bulan konstruksi global — bulan kontrak (kurva_s_rencana) dilanjutkan bulan adendum (kurva_s_adendum_rencana)');
 
             // Word document generation
             $table->string('doc_path')->nullable();

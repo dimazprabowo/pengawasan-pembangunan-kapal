@@ -14,6 +14,9 @@ return new class extends Migration
                 ->comment('Kode unik 6 karakter, digenerate otomatis');
             $table->foreignId('owner_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('galangan_id')->nullable()->constrained('galangan')->nullOnDelete();
+            // Folder wajib — semua proyek berada di dalam folder; folder berisi
+            // tidak bisa dihapus (restrict + guard di ProyekFolderService).
+            $table->foreignId('proyek_folder_id')->constrained('proyek_folders')->restrictOnDelete();
             $table->string('nama', 255);
             $table->text('deskripsi')->nullable();
             $table->string('nama_pekerjaan')->nullable()
@@ -45,6 +48,7 @@ return new class extends Migration
 
             $table->index('owner_id');
             $table->index('galangan_id');
+            $table->index('proyek_folder_id');
             $table->index('status');
             $table->index('created_at');
         });

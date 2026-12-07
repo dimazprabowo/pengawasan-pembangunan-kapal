@@ -77,6 +77,7 @@ class DashboardService
         $kontrakBerakhir = DataKapal::whereIn('id', $kapalIds)
             ->whereNotNull('tanggal_mulai_pelaksanaan')
             ->whereNotNull('waktu_pelaksanaan_hari')
+            ->with('kurvaSAdendums:id,data_kapal_id,nomor,tanggal_mulai,durasi_hari')
             ->get(['id', 'tanggal_mulai_pelaksanaan', 'waktu_pelaksanaan_hari'])
             ->filter(fn (DataKapal $k) => ($sisa = $k->sisaHariPelaksanaan()) !== null && $sisa >= 0 && $sisa <= 30)
             ->count();
@@ -148,7 +149,7 @@ class DashboardService
             return null;
         }
 
-        $kapal = DataKapal::with('owner:id,name')
+        $kapal = DataKapal::with(['owner:id,name', 'kurvaSAdendums:id,data_kapal_id,nomor,tanggal_mulai,durasi_hari'])
             ->where('galangan_id', $galangan->id)
             ->whereIn('id', $kapalIds)
             ->withCount([

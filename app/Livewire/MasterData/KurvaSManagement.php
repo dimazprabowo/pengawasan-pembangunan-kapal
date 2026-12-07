@@ -843,7 +843,7 @@ class KurvaSManagement extends Component
 
         $total = $this->totalBobot;
         if (round($total, 2) > 100) {
-            $this->notifyFailed('Total bobot semua work group tidak boleh melebihi 100%. Saat ini: '.number_format($total, 2).'%');
+            $this->notifyFailed('Total bobot semua work group tidak boleh melebihi 100%. Saat ini: '.format_number_id($total, 2).'%');
 
             return;
         }
@@ -864,12 +864,12 @@ class KurvaSManagement extends Component
 
             // Bandingkan pada presisi tampilan (2 desimal) — selaras indikator Σ di UI
             if (round($sum, 2) > round($bobot, 2)) {
-                $this->notifyFailed('Total rencana work group "'.$nama.'" ('.number_format($sum, 2).'%) melebihi bobotnya ('.number_format($bobot, 2).'%).');
+                $this->notifyFailed('Total rencana work group "'.$nama.'" ('.format_number_id($sum, 2).'%) melebihi bobotnya ('.format_number_id($bobot, 2).'%).');
 
                 return;
             }
             if (round($sum, 2) < round($bobot, 2)) {
-                $kurang[] = '"'.$nama.'" '.number_format($sum, 2).'/'.number_format($bobot, 2).'%';
+                $kurang[] = '"'.$nama.'" '.format_number_id($sum, 2).'/'.format_number_id($bobot, 2).'%';
             }
         }
 
@@ -884,7 +884,7 @@ class KurvaSManagement extends Component
 
             $warnings = [];
             if (round($total, 2) != 100.0) {
-                $warnings[] = 'Total bobot: '.number_format($total, 2).'% — belum 100%';
+                $warnings[] = 'Total bobot: '.format_number_id($total, 2).'% — belum 100%';
             }
             if (! empty($kurang)) {
                 $warnings[] = 'Rencana belum penuh: '.implode(', ', $kurang);

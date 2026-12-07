@@ -61,6 +61,11 @@ triggers:
    - `App\Traits\SortsQuery` -> `applySorting()` di Service: whitelist field sortable (key=nama field UI, value=kolom/ekspresi SQL), NULL terkecil, tie-break `id`.
    - `App\Livewire\Traits\HasTableSorting` -> properti `$sortField`/`$sortDir` + `sortBy()` (toggle asc/desc + `resetPage()`) untuk semua tabel index.
    - `App\Services\QueueStatusService` -> `markWorkerActive()` di awal `handle()` Job untuk status worker.
+6. PORTING DARI PROJECT LAIN (mis. `survey-kondisi-apps`): yang ditiru HANYA alur/logic/behavior fitur
+   (alur data, state, guard, permission mapping) — tampilan & markup WAJIB ditulis ulang mengikuti pola project
+   ini (komponen di Inventaris, Modal Form Pattern, design system). JANGAN copy-paste markup Blade dari app lain
+   mentah-mentah: selalu petakan ke komponen lokal (`<x-loading-button>`, `<x-cancel-button>`, raw icon-button
+   pola tabel, `@if($show)` modal) agar bentuk & behavior tombol konsisten dengan halaman lain di app ini.
 
 # Permission-First (ikuti pola yang ada)
 - Single source of truth: `Database\Seeders\PermissionSeeder`, konvensi nama `{entity}_{action}`
@@ -543,6 +548,12 @@ Gunakan pola `@if($showModal)` + `@entangle` + custom HTML seperti master-data:
 Alasan: `@if($showModal)` = modal unload instant saat `showModal=false` (di re-render yang sama); `<x-modal>` pakai
 `x-transition` → spinner hilang duluan sebelum modal tertutup. Backdrop click → `$wire.closeModal()`.
 `<x-modal>` tetap boleh dipakai untuk modal NON-form (konfirmasi, preview).
+
+Tombol footer modal form WAJIB `<x-loading-button type="submit" target="{saveMethod}">` + `<x-cancel-button
+wire:click="{closeMethod}" target="{closeMethod}">` — DILARANG raw `<button>` untuk aksi simpan/batal di modal form.
+`x-cancel-button` WAJIB diberi `target` agar spinner bawaannya tampil saat request close berjalan (bentuk & behavior
+tombol identik dengan modal lain). Wrapper modal selalu `fixed inset-0 z-50 overflow-y-auto custom-scrollbar` +
+`x-data="{ show: @entangle('showModal') }"`; footer `bg-gray-50 dark:bg-gray-900 ... sm:flex-row-reverse gap-2`.
 
 # Sorting di Index (WAJIB pola ini — 3 lapisan, jangan tulis ulang)
 - Component: pakai trait `App\Livewire\Traits\HasTableSorting` — menyediakan `$sortField`, `$sortDir`, dan `sortBy($field)`

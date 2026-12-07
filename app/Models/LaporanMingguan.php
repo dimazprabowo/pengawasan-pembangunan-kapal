@@ -87,7 +87,10 @@ class LaporanMingguan extends Model
 
     public function lampiran(): BelongsToMany
     {
+        // whereHas menyaring lampiran yatim: baris lampiran bertahan saat
+        // laporan harian di-soft-delete (FK cascade tidak jalan).
         return $this->belongsToMany(LaporanLampiran::class, 'laporan_mingguan_lampiran')
+            ->whereHas('laporanHarian')
             ->orderBy('created_at', 'asc');
     }
 

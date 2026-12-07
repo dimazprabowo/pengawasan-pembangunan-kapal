@@ -96,7 +96,7 @@ class LaporanMingguanShow extends Component
             'laporanHarian.kelembabanSiang',
             'laporanHarian.cuacaSore',
             'laporanHarian.kelembabanSore',
-            'lampiran',
+            'lampiran.laporanHarian',
             'laporanExternal',
         ]);
 
@@ -151,7 +151,7 @@ class LaporanMingguanShow extends Component
             return [
                 'id' => $item->id,
                 'file_name' => $item->file_name,
-                'file_size_formatted' => number_format($item->file_size / 1024, 1).' KB',
+                'file_size_formatted' => format_number_id($item->file_size / 1024, 1).' KB',
                 'keterangan' => $item->keterangan,
                 'extension' => $extension,
                 'is_image' => $isImage,

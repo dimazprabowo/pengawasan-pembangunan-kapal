@@ -2,6 +2,7 @@
 
 namespace App\Livewire\LaporanMingguan;
 
+use App\Enums\LaporanExternalKategori;
 use App\Jobs\ProcessLaporanExternal;
 use App\Livewire\Traits\HasDataKapalFilter;
 use App\Livewire\Traits\HasNotification;
@@ -19,6 +20,7 @@ use Carbon\Carbon;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -254,8 +256,14 @@ class LaporanMingguanCreate extends Component
             'minggu_ke' => 'required|integer|min:1|max:'.$maxMinggu,
             'progressPerGroup' => 'array',
             'progressPerGroup.*' => 'nullable|numeric|min:0|max:100',
+            'laporanExternal.*' => [LaporanExternal::sertifikatValidationRule()],
+            'laporanExternal.*.kategori' => ['required', Rule::enum(LaporanExternalKategori::class)],
             'laporanExternal.*.judul' => 'required|string|max:255',
             'laporanExternal.*.deskripsi' => 'nullable|string|max:1000',
+            'laporanExternal.*.tanggal_terbit' => 'nullable|date',
+            'laporanExternal.*.tanggal_kadaluarsa' => 'nullable|date',
+            'laporanExternal.*.tempat' => 'nullable|string|max:150',
+            'laporanExternal.*.nomor_dokumen' => 'nullable|string|max:150',
             'laporanExternal.*.file' => file_upload_validation_rule('laporan_external'),
         ];
     }
@@ -270,8 +278,13 @@ class LaporanMingguanCreate extends Component
             'ringkasan' => 'ringkasan',
             'laporan_harian_ids' => 'laporan harian',
             'minggu_ke' => 'minggu ke',
+            'laporanExternal.*.kategori' => 'kategori dokumen pendukung',
             'laporanExternal.*.judul' => 'judul dokumen pendukung',
             'laporanExternal.*.deskripsi' => 'deskripsi dokumen pendukung',
+            'laporanExternal.*.tanggal_terbit' => 'tanggal terbit',
+            'laporanExternal.*.tanggal_kadaluarsa' => 'tanggal kadaluarsa',
+            'laporanExternal.*.tempat' => 'tempat/kota',
+            'laporanExternal.*.nomor_dokumen' => 'nomor sertifikat/dokumen',
             'laporanExternal.*.file' => 'file dokumen pendukung',
         ];
     }
@@ -300,7 +313,7 @@ class LaporanMingguanCreate extends Component
                 'id' => $item->id,
                 'laporan_harian_id' => $item->laporan_harian_id,
                 'file_name' => $item->file_name,
-                'file_size_formatted' => number_format($item->file_size / 1024, 1).' KB',
+                'file_size_formatted' => format_number_id($item->file_size / 1024, 1).' KB',
                 'keterangan' => $item->keterangan,
                 'extension' => $extension,
                 'is_image' => $isImage,
@@ -393,8 +406,13 @@ class LaporanMingguanCreate extends Component
     {
         $this->laporanExternal[] = [
             'id' => 'temp_'.uniqid(),
+            'kategori' => null,
             'judul' => '',
             'deskripsi' => '',
+            'tanggal_terbit' => null,
+            'tanggal_kadaluarsa' => null,
+            'tempat' => '',
+            'nomor_dokumen' => '',
             'file' => null,
         ];
     }
@@ -546,6 +564,9 @@ class LaporanMingguanCreate extends Component
 
             $this->notifySuccess('Laporan mingguan berhasil ditambahkan!');
 
+            // Beri tahu Alpine untuk menghapus draft lokal setelah berhasil disimpan
+            $this->dispatch('lm-clear-draft');
+
             $this->redirect(route('laporan-mingguan.show', [$this->dataKapal, $laporan]), navigate: true);
         } catch (\Exception $e) {
             $this->notifyError('Terjadi kesalahan: '.$e->getMessage());
@@ -579,8 +600,10 @@ class LaporanMingguanCreate extends Component
 
             $laporanExternal = new LaporanExternal([
                 'laporan_mingguan_id' => $laporan->id,
+                'kategori' => $external['kategori'] ?? 'lainnya',
                 'judul' => $external['judul'],
                 'deskripsi' => $external['deskripsi'] ?? null,
+                ...LaporanExternal::sertifikatAttributes($external),
                 'file_name' => $external['file'] ? $external['file']->getClientOriginalName() : null,
                 'file_size' => null,
                 'file_status' => 'pending',
@@ -739,7 +762,10 @@ class LaporanMingguanCreate extends Component
                 $workGroups = KurvaSWorkGroup::where('data_kapal_id', $dataKapal->id)
                     ->orderBy('sort_order')
                     ->get();
-                $fullHistory = app(KurvaSService::class)->addCumulativeTotalsToHistory($fullHistory, $workGroups);
+                $fullHistory = app(KurvaSService::class)->addCumulativeTotalsToHistory(
+                    $fullHistory, $workGroups,
+                    app(KontrakPeriodeService::class)->getAdendumMingguDari($dataKapal)
+                );
             }
         }
 

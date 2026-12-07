@@ -127,7 +127,7 @@
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
                                     </svg>
                                     <p class="text-xs text-gray-600 dark:text-gray-300 truncate" title="{{ $existingFoto->file_name }}">{{ $existingFoto->file_name }}</p>
-                                    <p class="text-[11px] text-gray-400">{{ number_format(($existingFoto->file_size ?? 0) / 1024, 0) }} KB</p>
+                                    <p class="text-[11px] text-gray-400">{{ format_number_id(($existingFoto->file_size ?? 0) / 1024, 0) }} KB</p>
                                 @endif
 
                                 <div class="flex items-center justify-center gap-1">
@@ -237,7 +237,7 @@
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
                                         </svg>
                                         <span>Klik untuk unggah foto</span>
-                                        <span class="text-[10px] text-gray-400 dark:text-gray-500">Maks. {{ number_format(get_max_upload_size('foto_kapal') / 1024, 0) }} MB — dikompres otomatis</span>
+                                        <span class="text-[10px] text-gray-400 dark:text-gray-500">Maks. {{ format_number_id(get_max_upload_size('foto_kapal') / 1024, 0) }} MB — dikompres otomatis</span>
                                     </div>
                                     <div x-show="uploading" x-cloak class="flex items-center justify-center gap-2">
                                         <svg class="animate-spin w-4 h-4 text-blue-500" fill="none" viewBox="0 0 24 24">
@@ -265,11 +265,11 @@
                         @endif
                         @if($existingFoto && $existingFoto->file_size)
                             <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5" title="{{ $existingFoto->file_name }}">
-                                {{ $existingFoto->file_name }} — {{ $existingFoto->file_size >= 1048576 ? number_format($existingFoto->file_size / 1048576, 2).' MB' : number_format($existingFoto->file_size / 1024, 0).' KB' }}
+                                {{ $existingFoto->file_name }} — {{ $existingFoto->file_size >= 1048576 ? format_number_id($existingFoto->file_size / 1048576, 2).' MB' : format_number_id($existingFoto->file_size / 1024, 0).' KB' }}
                             </p>
                         @elseif($newFile)
                             <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5" title="{{ $newFile->getClientOriginalName() }}">
-                                {{ $newFile->getClientOriginalName() }} — {{ $newFile->getSize() >= 1048576 ? number_format($newFile->getSize() / 1048576, 2).' MB' : number_format($newFile->getSize() / 1024, 0).' KB' }} (hasil kompresi)
+                                {{ $newFile->getClientOriginalName() }} — {{ $newFile->getSize() >= 1048576 ? format_number_id($newFile->getSize() / 1048576, 2).' MB' : format_number_id($newFile->getSize() / 1024, 0).' KB' }} (hasil kompresi)
                             </p>
                         @endif
                         @if($fotoError)

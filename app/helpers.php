@@ -24,6 +24,19 @@ if (! function_exists('app_name')) {
     }
 }
 
+if (! function_exists('format_number_id')) {
+    /**
+     * Format angka tampilan Indonesia: koma desimal, titik ribuan
+     * Contoh: format_number_id(1234.5, 2) => "1.234,50"; trim=true => "1.234,5"
+     */
+    function format_number_id(float|int|string|null $value, int $decimals = 2, bool $trimZeros = false): string
+    {
+        $formatted = number_format((float) ($value ?? 0), $decimals, ',', '.');
+
+        return $trimZeros ? rtrim(rtrim($formatted, '0'), ',') : $formatted;
+    }
+}
+
 if (! function_exists('get_max_upload_size')) {
     /**
      * Get maximum upload size in KB for a specific field
@@ -98,7 +111,7 @@ if (! function_exists('file_upload_validation_rule')) {
                 }
 
                 if ($value->getSize() / 1024 > $maxSize) {
-                    $fail('The :attribute must not be larger than '.number_format($maxSize / 1024, 0).' MB.');
+                    $fail('The :attribute must not be larger than '.format_number_id($maxSize / 1024, 0).' MB.');
 
                     return;
                 }
@@ -122,7 +135,7 @@ if (! function_exists('get_upload_config_display')) {
     function get_upload_config_display(?string $fieldName = null): string
     {
         $maxSizeKB = get_max_upload_size($fieldName);
-        $maxSizeMB = $maxSizeKB / 1024;
+        $maxSizeMB = format_number_id($maxSizeKB / 1024, 1, true);
         $mimes = strtoupper(str_replace(',', ', ', get_allowed_mimes($fieldName)));
 
         return "Max: {$maxSizeMB} MB | Types: {$mimes}";

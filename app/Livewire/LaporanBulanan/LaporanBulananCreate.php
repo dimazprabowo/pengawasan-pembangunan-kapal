@@ -2,6 +2,7 @@
 
 namespace App\Livewire\LaporanBulanan;
 
+use App\Enums\LaporanExternalKategori;
 use App\Jobs\ProcessLaporanExternal;
 use App\Livewire\Traits\HasDataKapalFilter;
 use App\Livewire\Traits\HasNotification;
@@ -14,6 +15,7 @@ use App\Services\LaporanBulananService;
 use App\Services\LaporanNcService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -78,8 +80,14 @@ class LaporanBulananCreate extends Component
             'periode_mulai' => 'required|date',
             'periode_selesai' => 'required|date|after_or_equal:periode_mulai',
             'ringkasan' => 'required|string|max:5000',
+            'laporanExternal.*' => [LaporanExternal::sertifikatValidationRule()],
+            'laporanExternal.*.kategori' => ['required', Rule::enum(LaporanExternalKategori::class)],
             'laporanExternal.*.judul' => 'required|string|max:255',
             'laporanExternal.*.deskripsi' => 'nullable|string|max:1000',
+            'laporanExternal.*.tanggal_terbit' => 'nullable|date',
+            'laporanExternal.*.tanggal_kadaluarsa' => 'nullable|date',
+            'laporanExternal.*.tempat' => 'nullable|string|max:150',
+            'laporanExternal.*.nomor_dokumen' => 'nullable|string|max:150',
             'laporanExternal.*.file' => file_upload_validation_rule('laporan_external'),
         ];
     }
@@ -92,8 +100,13 @@ class LaporanBulananCreate extends Component
             'periode_mulai' => 'periode mulai',
             'periode_selesai' => 'periode selesai',
             'ringkasan' => 'executive summary',
+            'laporanExternal.*.kategori' => 'kategori dokumen pendukung',
             'laporanExternal.*.judul' => 'judul dokumen pendukung',
             'laporanExternal.*.deskripsi' => 'deskripsi dokumen pendukung',
+            'laporanExternal.*.tanggal_terbit' => 'tanggal terbit',
+            'laporanExternal.*.tanggal_kadaluarsa' => 'tanggal kadaluarsa',
+            'laporanExternal.*.tempat' => 'tempat/kota',
+            'laporanExternal.*.nomor_dokumen' => 'nomor sertifikat/dokumen',
             'laporanExternal.*.file' => 'file dokumen pendukung',
         ];
     }
@@ -119,8 +132,13 @@ class LaporanBulananCreate extends Component
     {
         $this->laporanExternal[] = [
             'id' => 'temp_'.uniqid(),
+            'kategori' => null,
             'judul' => '',
             'deskripsi' => '',
+            'tanggal_terbit' => null,
+            'tanggal_kadaluarsa' => null,
+            'tempat' => '',
+            'nomor_dokumen' => '',
             'file' => null,
         ];
     }
@@ -196,6 +214,9 @@ class LaporanBulananCreate extends Component
 
             $this->notifySuccess('Laporan bulanan berhasil ditambahkan!');
 
+            // Beri tahu Alpine untuk menghapus draft lokal setelah berhasil disimpan
+            $this->dispatch('lb-clear-draft');
+
             $this->redirect(route('laporan-bulanan.show', [$this->dataKapal, $laporan]), navigate: true);
         } catch (\Exception $e) {
             $this->notifyError('Terjadi kesalahan: '.$e->getMessage());
@@ -211,8 +232,10 @@ class LaporanBulananCreate extends Component
 
             $laporanExternal = new LaporanExternal([
                 'laporan_bulanan_id' => $laporan->id,
+                'kategori' => $external['kategori'] ?? 'lainnya',
                 'judul' => $external['judul'],
                 'deskripsi' => $external['deskripsi'] ?? null,
+                ...LaporanExternal::sertifikatAttributes($external),
                 'file_name' => $external['file'] ? $external['file']->getClientOriginalName() : null,
                 'file_size' => null,
                 'file_status' => 'pending',

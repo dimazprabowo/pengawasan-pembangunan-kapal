@@ -468,10 +468,7 @@ class LaporanNcList extends Component
         }
 
         $this->penutupanMinTanggal = $this->latestOpenTanggal($this->selectedNcIds);
-        $today = now()->toDateString();
-        $this->penutupanTanggal = $this->penutupanMinTanggal && $this->penutupanMinTanggal > $today
-            ? $this->penutupanMinTanggal
-            : $today;
+        $this->penutupanTanggal = $this->defaultPenutupanTanggal();
         $this->resetValidation();
         $this->showPenutupanModal = true;
     }
@@ -499,6 +496,15 @@ class LaporanNcList extends Component
         return $tanggal ? Carbon::parse($tanggal)->toDateString() : null;
     }
 
+    private function defaultPenutupanTanggal(): string
+    {
+        $today = now()->toDateString();
+
+        return $this->penutupanMinTanggal && $this->penutupanMinTanggal > $today
+            ? $this->penutupanMinTanggal
+            : $today;
+    }
+
     /**
      * Buat draft Form Penutupan dari NC terpilih (lintas hari), lalu unduh docx.
      */
@@ -506,6 +512,8 @@ class LaporanNcList extends Component
     {
         try {
             $this->authorize('create', LaporanNcForm::class);
+            $this->penutupanMinTanggal ??= $this->latestOpenTanggal($this->selectedNcIds);
+            $this->penutupanTanggal ??= $this->defaultPenutupanTanggal();
             $this->validate(
                 ['penutupanTanggal' => array_filter(['required', 'date', $this->penutupanMinTanggal ? 'after_or_equal:'.$this->penutupanMinTanggal : null])],
                 [],
@@ -825,10 +833,13 @@ class LaporanNcList extends Component
                 $this->allowedTanggalRanges($periodeService) ?? []
             ),
             'mingguOptions' => collect($periodeService->getMingguList($this->dataKapal))
+                ->merge($periodeService->getAdendumMingguList($this->dataKapal))
                 ->when($allowedMinggu !== null, fn ($c) => $c->filter(fn ($m) => in_array($m['minggu_ke'], $allowedMinggu, true)))
-                ->map(fn ($m) => ['value' => $m['minggu_ke'], 'label' => 'Minggu ke-'.$m['minggu_ke'].' ('.$m['label'].')'])->all(),
-            'bulanOptions' => collect($periodeService->getBulanList($this->dataKapal))
-                ->map(fn ($b) => ['value' => $b['bulan_ke'], 'label' => 'Bulan ke-'.$b['bulan_ke'].' ('.$b['label'].')'])->all(),
+                ->map(fn ($m) => ['value' => $m['minggu_ke'], 'label' => 'Minggu ke-'.$m['minggu_ke'].' ('.$m['label'].')'
+                    .(isset($m['adendum_nomor']) ? ' — Adendum '.$m['adendum_nomor'] : '')])->all(),
+            'bulanOptions' => collect($periodeService->getGlobalBulanList($this->dataKapal))
+                ->map(fn ($b) => ['value' => $b['bulan_ke'], 'label' => 'Bulan ke-'.$b['bulan_ke'].' ('.$b['label'].')'
+                    .(isset($b['adendum_nomor']) ? ' — Adendum '.$b['adendum_nomor'] : '')])->all(),
             'statusOptions' => collect(NcStatus::cases())->map(fn ($s) => ['value' => $s->value, 'label' => $s->label()])->all(),
         ]);
     }

@@ -122,6 +122,7 @@ class LaporanHarianAktivitasLampiranTest extends TestCase
             ->test(LaporanHarianCreate::class, ['dataKapal' => $this->dataKapal])
             ->assertSee('Dokumen Pendukung')
             ->call('addExternalReport', 0)
+            ->set('laporanExternal.0.0.kategori', 'galangan')
             ->set('laporanExternal.0.0.judul', 'Dokumen inspeksi')
             ->set('laporanExternal.0.0.file', UploadedFile::fake()->image('bukti.jpg'))
             ->call('save')->assertHasNoErrors();
@@ -141,7 +142,9 @@ class LaporanHarianAktivitasLampiranTest extends TestCase
         $report = $this->laporan();
         $component = Livewire::actingAs($this->admin())->test(LaporanHarianEdit::class, [
             'dataKapal' => $this->dataKapal, 'laporanHarian' => $report,
-        ])->call('addExternalReport', 0)->set('laporanExternal.0.0.judul', 'Inspeksi');
+        ])->call('addExternalReport', 0)
+            ->set('laporanExternal.0.0.kategori', 'galangan')
+            ->set('laporanExternal.0.0.judul', 'Inspeksi');
         $component->call('save')->assertHasErrors(['laporanExternal.0.0.file']);
         $component->set('laporanExternal.0.0.file', UploadedFile::fake()->image('inspeksi.jpg'))
             ->call('save')->assertHasNoErrors();

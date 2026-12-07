@@ -298,8 +298,9 @@ class LaporanMingguanIndex extends Component
             'queueStatus' => $queueStatus,
             'needsPoll' => $queueStatus['pending'] > 0
                 || $laporanList->getCollection()->contains(fn ($l) => $l->isDocProcessing() || $l->isPdfProcessing()),
-            'bulanOptions' => collect($periodeService->getBulanList($this->dataKapal))
-                ->map(fn ($b) => ['value' => $b['bulan_ke'], 'label' => 'Bulan ke-'.$b['bulan_ke'].' ('.$b['label'].')'])->all(),
+            'bulanOptions' => collect($periodeService->getGlobalBulanList($this->dataKapal))
+                ->map(fn ($b) => ['value' => $b['bulan_ke'], 'label' => 'Bulan ke-'.$b['bulan_ke'].' ('.$b['label'].')'
+                    .(isset($b['adendum_nomor']) ? ' — Adendum '.$b['adendum_nomor'] : '')])->all(),
             'dataKapal' => $this->dataKapal,
             'kurvaSChartData' => $chartData,
             'progressHistory' => $progressHistory,

@@ -55,6 +55,10 @@ class DataProyekSeeder extends Seeder
                 ['label' => 'Diperiksa oleh', 'nama' => 'Ir. Slamet Widodo', 'jabatan' => 'Surveyor Senior', 'instansi' => 'PT BKI (Persero)'],
                 ['label' => 'Disahkan oleh', 'nama' => 'Ir. Rina Marlina, M.T.', 'jabatan' => 'Kepala Cabang', 'instansi' => 'PT BKI (Persero)'],
             ],
+            'Crew Boat 50 PAX II' => [
+                ['label' => 'Diperiksa oleh', 'nama' => 'Ir. Slamet Widodo', 'jabatan' => 'Surveyor Senior', 'instansi' => 'PT BKI (Persero)'],
+                ['label' => 'Disahkan oleh', 'nama' => 'Ir. Rina Marlina, M.T.', 'jabatan' => 'Kepala Cabang', 'instansi' => 'PT BKI (Persero)'],
+            ],
         ];
 
         foreach (DataKapal::all() as $dataKapal) {

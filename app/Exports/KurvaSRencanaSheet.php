@@ -284,7 +284,7 @@ class KurvaSRencanaSheet implements FromArray, WithColumnWidths, WithHeadings, W
         $sheet->getStyle("C{$totalRow}")->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_NUMBER_00);
 
         $noteRow = $totalRow + 2;
-        $sheet->setCellValue("A{$noteRow}", "⚠ PENTING:\n• Total BOBOT semua work group harus = 100.00%\n• Rencana (%) diisi dalam satuan % PROYEK per BULAN — Kumulatif Rencana per work group tidak boleh melebihi Bobot-nya (target = Bobot)\n• Sisa Bobot = Bobot − Kumulatif Rencana (AUTO-CALCULATED; 0.00 berarti rencana group sudah penuh)\n• Isi Rencana (%) dan Keterangan untuk setiap bulan");
+        $sheet->setCellValue("A{$noteRow}", "⚠ PENTING:\n• Total BOBOT semua work group harus = 100,00%\n• Rencana (%) diisi dalam satuan % PROYEK per BULAN — Kumulatif Rencana per work group tidak boleh melebihi Bobot-nya (target = Bobot)\n• Sisa Bobot = Bobot − Kumulatif Rencana (AUTO-CALCULATED; 0,00 berarti rencana group sudah penuh)\n• Isi Rencana (%) dan Keterangan untuk setiap bulan");
         $sheet->mergeCells("A{$noteRow}:E{$noteRow}");
         $sheet->getStyle("A{$noteRow}")->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => 'DC2626'], 'size' => 10],

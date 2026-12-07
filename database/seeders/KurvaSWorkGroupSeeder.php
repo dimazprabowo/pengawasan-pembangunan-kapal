@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\DataKapal;
 use App\Models\KurvaSRencana;
+use App\Models\KurvaSRencanaMingguan;
 use App\Models\KurvaSWorkGroup;
 use App\Services\KontrakPeriodeService;
 use Illuminate\Database\Seeder;
@@ -12,113 +13,97 @@ class KurvaSWorkGroupSeeder extends Seeder
 {
     /**
      * Get the template for 7 standard shipbuilding work groups — total bobot = 100%.
-     * Rencana diinput per BULAN proyek; pct_rencana per bulan = kontribusi proyek
-     * bulan tsb dalam poin % (jumlah per group = bobot-nya). Nilai rencana mingguan
-     * di-derive oleh sistem (bulanan dibagi rata ke minggu-minggu di bulan tsb).
+     * Rencana dibentuk per MINGGU (logistic CDF) lalu nilai bulanan dihitung
+     * sebagai Σ minggunya — "mingguan menang" di getWeeklyPlanMap membuat
+     * kurva rencana benar-benar berbentuk S (ramp halus tiap minggu), bukan
+     * linear-step dari bagi-rata bulanan.
      * Bobot = porsi maksimal work group terhadap total proyek (total semua bobot = 100%).
      *
      * @param  int  $dataKapalId  - used to generate different curve patterns per ship type
-     * @param  int  $totalMonths  - jumlah bulan proyek dari kontrak
+     * @param  int  $totalWeeks  - jumlah minggu proyek dari kontrak
      */
-    private function getTemplate(int $dataKapalId, int $totalMonths): array
+    private function getTemplate(int $dataKapalId, int $totalWeeks): array
     {
-        // Different sigma values (curve width) for each ship type to create unique S-curve shapes
-        // sigma = activeMonths / sigmaMultiplier
-        // Higher multiplier = narrower curve, Lower multiplier = wider curve
-        $sigmaMultiplier = 3 + ($dataKapalId % 5); // Range: 3-7
+        // Kemiringan kurva-S (steepness logistic) sedikit bervariasi per kapal.
+        $steepness = 8 + ($dataKapalId % 3); // Range: 8-10
 
-        // Fractions of totalMonths for each group's active range (start,end)
+        // Window aktif tiap work group sebagai fraksi durasi kontrak — fase
+        // pekerjaan galangan: desain di awal, lambung & permesinan di tengah,
+        // outfitting/pengecatan/uji coba di akhir. Kombinasi window staggered
+        // + bentuk logistic menghasilkan kurva kumulatif berbentuk S nyata
+        // (rendah di awal, curam di tengah, melandai di akhir).
+        $win = function (float $startFrac, float $endFrac) use ($totalWeeks): array {
+            $start = max(1, (int) floor($totalWeeks * $startFrac) + 1);
+            $end = min($totalWeeks, max($start, (int) ceil($totalWeeks * $endFrac)));
+
+            return [$start, $end];
+        };
+
+        $group = function (string $nama, float $bobot, float $startFrac, float $endFrac) use ($win, $totalWeeks, $steepness): array {
+            [$start, $end] = $win($startFrac, $endFrac);
+
+            return [
+                'nama' => $nama,
+                'bobot' => $bobot,
+                'weeks' => $this->generateWeeks($start, $end, $totalWeeks, $steepness, $bobot),
+            ];
+        };
+
         return [
-            [
-                'nama' => 'Engineering & Design',
-                'bobot' => 10.00,
-                'months' => $this->generateMonths(1, max(2, (int) round($totalMonths * 0.15)), $totalMonths, $sigmaMultiplier, 10.00),
-            ],
-            [
-                'nama' => 'Konstruksi Lambung',
-                'bobot' => 30.00,
-                'months' => $this->generateMonths(max(1, (int) round($totalMonths * 0.05)), max(2, (int) round($totalMonths * 0.50)), $totalMonths, $sigmaMultiplier, 30.00),
-            ],
-            [
-                'nama' => 'Permesinan & Perpipaan',
-                'bobot' => 20.00,
-                'months' => $this->generateMonths(max(1, (int) round($totalMonths * 0.10)), max(3, (int) round($totalMonths * 0.60)), $totalMonths, $sigmaMultiplier, 20.00),
-            ],
-            [
-                'nama' => 'Kelistrikan & Instrumentasi',
-                'bobot' => 15.00,
-                'months' => $this->generateMonths(max(1, (int) round($totalMonths * 0.15)), max(3, (int) round($totalMonths * 0.65)), $totalMonths, $sigmaMultiplier, 15.00),
-            ],
-            [
-                'nama' => 'Perlengkapan Kapal (Outfitting)',
-                'bobot' => 15.00,
-                'months' => $this->generateMonths(max(1, (int) round($totalMonths * 0.20)), max(4, (int) round($totalMonths * 0.70)), $totalMonths, $sigmaMultiplier, 15.00),
-            ],
-            [
-                'nama' => 'Pengecatan & Surface Treatment',
-                'bobot' => 5.00,
-                'months' => $this->generateMonths(max(2, (int) round($totalMonths * 0.40)), max(4, (int) round($totalMonths * 0.80)), $totalMonths, $sigmaMultiplier, 5.00),
-            ],
-            [
-                'nama' => 'Uji Coba & Komisioning',
-                'bobot' => 5.00,
-                'months' => $this->generateMonths(max(2, (int) round($totalMonths * 0.60)), $totalMonths, $totalMonths, $sigmaMultiplier, 5.00),
-            ],
+            $group('Engineering & Design', 10.00, 0.00, 0.30),
+            $group('Konstruksi Lambung', 30.00, 0.05, 0.60),
+            $group('Permesinan & Perpipaan', 20.00, 0.15, 0.85),
+            $group('Kelistrikan & Instrumentasi', 15.00, 0.30, 0.90),
+            $group('Perlengkapan Kapal (Outfitting)', 15.00, 0.45, 0.98),
+            $group('Pengecatan & Surface Treatment', 5.00, 0.65, 1.00),
+            $group('Uji Coba & Komisioning', 5.00, 0.85, 1.00),
         ];
     }
 
     /**
-     * Generate monthly bell-curve (S-curve) distribution for a work group.
-     * Peak is in the middle of the active months for a nice S-curve shape.
-     * Sum of all months = $totalPct poin % proyek (= bobot group).
+     * Generate distribusi mingguan berbentuk S (logistic CDF) untuk satu work
+     * group di dalam window aktifnya. Minggu di tepi window mendapat porsi
+     * kecil (ramp-up / ramp-down), minggu tengah mendapat porsi terbesar —
+     * sehingga kumulatifnya benar-benar berbentuk S, bukan linear.
+     * Sum of all weeks = $totalPct poin % proyek (= bobot group).
      *
-     * @param  int  $startMonth  - first month with non-zero percentage
-     * @param  int  $endMonth  - last month with non-zero percentage
-     * @param  int  $totalMonths  - jumlah bulan proyek dari kontrak
-     * @param  int  $sigmaMultiplier  - multiplier for curve width (higher = narrower curve)
-     * @param  float  $totalPct  - target total distribusi (bobot group dalam poin % proyek)
-     * @return array - array of $totalMonths float values (sum = $totalPct)
+     * @return array - array of $totalWeeks float values (sum = $totalPct)
      */
-    private function generateMonths(int $startMonth, int $endMonth, int $totalMonths, int $sigmaMultiplier = 4, float $totalPct = 100.00): array
+    private function generateWeeks(int $startWeek, int $endWeek, int $totalWeeks, int $steepness, float $totalPct): array
     {
-        $months = array_fill(0, $totalMonths, 0.0);
-        $startMonth = min(max(1, $startMonth), $totalMonths);
-        $endMonth = min($totalMonths, max($startMonth, $endMonth));
-        $activeMonths = $endMonth - $startMonth + 1;
+        $weeks = array_fill(0, $totalWeeks, 0.0);
+        $startWeek = min(max(1, $startWeek), $totalWeeks);
+        $endWeek = min($totalWeeks, max($startWeek, $endWeek));
+        $activeWeeks = $endWeek - $startWeek + 1;
 
-        // Bell curve distribution: peak in the middle of active months
-        $peakMonth = $startMonth + ($activeMonths / 2);
-        $sigma = max($activeMonths / $sigmaMultiplier, 0.5); // Standard deviation for bell curve width
-        $sum = 0;
+        // Logistic CDF: F(t) = 1 / (1 + e^(-k(t - 0.5))) — porsi minggu ke-i
+        // = F(tepi kanan) - F(tepi kiri) dalam koordinat window [0..1].
+        $cdf = fn (float $t): float => 1 / (1 + exp(-$steepness * ($t - 0.5)));
 
-        for ($i = 0; $i < $totalMonths; $i++) {
-            $monthNum = $i + 1;
-            if ($monthNum < $startMonth || $monthNum > $endMonth) {
-                continue;
-            }
-
-            // Gaussian bell curve formula: exp(-((x - peak)^2) / (2 * sigma^2))
-            $value = exp(-pow($monthNum - $peakMonth, 2) / (2 * $sigma * $sigma));
-            $months[$i] = $value;
-            $sum += $value;
+        $sum = 0.0;
+        for ($i = 0; $i < $activeWeeks; $i++) {
+            $weight = $cdf(($i + 1) / $activeWeeks) - $cdf($i / $activeWeeks);
+            $weeks[$startWeek - 1 + $i] = $weight;
+            $sum += $weight;
         }
 
-        // Normalize to $totalPct (handle rounding errors)
-        if ($sum > 0) {
-            foreach ($months as $i => $val) {
-                $months[$i] = round(($val / $sum) * $totalPct, 2);
-            }
-
-            // Koreksi residual pembulatan pada bulan bernilai terbesar
-            // agar total distribusi = $totalPct persis (= bobot group).
-            $diff = round($totalPct - array_sum($months), 2);
-            if ($diff != 0.0) {
-                $peakIndex = array_keys($months, max($months))[0];
-                $months[$peakIndex] = round($months[$peakIndex] + $diff, 2);
-            }
+        if ($sum <= 0) {
+            return $weeks;
         }
 
-        return $months;
+        for ($i = $startWeek - 1; $i < $endWeek; $i++) {
+            $weeks[$i] = round(($weeks[$i] / $sum) * $totalPct, 3);
+        }
+
+        // Koreksi residual pembulatan pada minggu bernilai terbesar
+        // agar total distribusi = $totalPct persis (= bobot group).
+        $diff = round($totalPct - array_sum($weeks), 3);
+        if ($diff != 0.0) {
+            $peakIndex = array_keys($weeks, max($weeks))[0];
+            $weeks[$peakIndex] = round($weeks[$peakIndex] + $diff, 3);
+        }
+
+        return $weeks;
     }
 
     public function run(): void
@@ -141,16 +126,17 @@ class KurvaSWorkGroupSeeder extends Seeder
                 continue;
             }
 
-            // Rencana bulanan memerlukan kontrak (bulan di-derive dari tanggal & durasi kontrak)
+            // Rencana memerlukan kontrak (minggu/bulan di-derive dari tanggal & durasi kontrak)
             if (! $dataKapal->hasPelaksanaan()) {
                 $this->command->warn("  Skip: {$dataKapal->nama} belum memiliki data kontrak.");
 
                 continue;
             }
 
-            $totalMonths = $kontrakService->getTotalBulan($dataKapal);
+            $totalWeeks = $kontrakService->getTotalMinggu($dataKapal);
+            $bulanList = $kontrakService->getBulanList($dataKapal);
 
-            foreach ($this->getTemplate($dataKapal->id, $totalMonths) as $sortOrder => $wgData) {
+            foreach ($this->getTemplate($dataKapal->id, $totalWeeks) as $sortOrder => $wgData) {
                 $wg = KurvaSWorkGroup::create([
                     'data_kapal_id' => $dataKapal->id,
                     'nama' => $wgData['nama'],
@@ -158,22 +144,51 @@ class KurvaSWorkGroupSeeder extends Seeder
                     'sort_order' => $sortOrder,
                 ]);
 
-                $insert = [];
-                foreach ($wgData['months'] as $i => $pct) {
-                    $insert[] = [
+                // Rencana bulanan = Σ minggunya — grid bulanan di UI menampilkan
+                // total yang konsisten dengan data mingguan.
+                $insertRencana = [];
+                $insertMingguan = [];
+                foreach ($bulanList as $bulan) {
+                    $pctBulan = 0.0;
+                    for ($m = $bulan['minggu_dari']; $m <= $bulan['minggu_sampai']; $m++) {
+                        $pct = $wgData['weeks'][$m - 1];
+                        if ($pct > 0) {
+                            $insertMingguan[] = [
+                                'work_group_id' => $wg->id,
+                                'minggu_ke' => $m,
+                                'pct_rencana' => $pct,
+                                'created_at' => $now,
+                                'updated_at' => $now,
+                            ];
+                        }
+                        $pctBulan += $pct;
+                    }
+
+                    $insertRencana[] = [
                         'work_group_id' => $wg->id,
-                        'bulan_ke' => $i + 1,
-                        'pct_rencana' => $pct,
+                        'bulan_ke' => $bulan['bulan_ke'],
+                        'pct_rencana' => round($pctBulan, 2),
                         'keterangan' => null,
                         'created_at' => $now,
                         'updated_at' => $now,
                     ];
                 }
 
-                KurvaSRencana::insert($insert);
+                // Koreksi residual pembulatan Σ bulanan pada bulan terbesar
+                // agar Σ bulanan = bobot persis (sama seperti Σ mingguan).
+                $diff = round($wgData['bobot'] - array_sum(array_column($insertRencana, 'pct_rencana')), 2);
+                if ($diff != 0.0) {
+                    $peakIndex = array_keys(array_column($insertRencana, 'pct_rencana'), max(array_column($insertRencana, 'pct_rencana')))[0];
+                    $insertRencana[$peakIndex]['pct_rencana'] = round($insertRencana[$peakIndex]['pct_rencana'] + $diff, 2);
+                }
+
+                KurvaSRencana::insert($insertRencana);
+                if ($insertMingguan !== []) {
+                    KurvaSRencanaMingguan::insert($insertMingguan);
+                }
             }
 
-            $this->command->line("  Seeded: {$dataKapal->nama} — 7 work groups, {$totalMonths} bulan.");
+            $this->command->line("  Seeded: {$dataKapal->nama} — 7 work groups, {$totalWeeks} minggu.");
         }
 
         $this->command->info('KurvaSWorkGroup seeded successfully.');

@@ -7,10 +7,12 @@ use App\Livewire\Traits\HasNotification;
 use App\Models\DataKapal;
 use App\Models\Galangan;
 use App\Models\Owner;
+use App\Models\ProyekFolder;
 use App\Services\DataKapalService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
@@ -28,6 +30,11 @@ class DataKapalForm extends Component
     public $owner_id;
 
     public $galangan_id;
+
+    public $proyek_folder_id;
+
+    /** Folder asal (ciphertext dari query ?folder=) — untuk redirect kembali ke folder tsb. */
+    public ?string $folderKey = null;
 
     public $nama;
 
@@ -60,6 +67,8 @@ class DataKapalForm extends Component
             $this->editMode = true;
             $this->owner_id = $dataKapal->owner_id;
             $this->galangan_id = $dataKapal->galangan_id;
+            $this->proyek_folder_id = $dataKapal->proyek_folder_id;
+            $this->folderKey = $dataKapal->proyekFolder?->getRouteKey();
             $this->nama = $dataKapal->nama;
             $this->deskripsi = $dataKapal->deskripsi;
             $this->nama_pekerjaan = $dataKapal->nama_pekerjaan;
@@ -74,7 +83,33 @@ class DataKapalForm extends Component
             $this->status = $dataKapal->status->value;
         } else {
             $this->authorize('create', DataKapal::class);
+
+            // Prefill folder dari query ?folder= (tombol Tambah saat di dalam folder)
+            $this->folderKey = request()->query('folder');
+            if ($folderId = $this->resolveFolderKey()) {
+                $this->proyek_folder_id = $folderId;
+            } else {
+                $this->folderKey = null;
+            }
         }
+    }
+
+    /**
+     * Resolve folderId dari ciphertext ?folder= — tampered/invalid -> null.
+     */
+    private function resolveFolderKey(): ?int
+    {
+        if (! $this->folderKey) {
+            return null;
+        }
+
+        try {
+            $id = (int) Crypt::decryptString($this->folderKey);
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        return ProyekFolder::whereKey($id)->exists() ? $id : null;
     }
 
     protected function rules(): array
@@ -82,6 +117,7 @@ class DataKapalForm extends Component
         return [
             'owner_id' => 'nullable|exists:owners,id',
             'galangan_id' => 'nullable|exists:galangan,id',
+            'proyek_folder_id' => 'required|exists:proyek_folders,id',
             'nama' => 'required|string|max:255',
             'deskripsi' => 'nullable|string',
             'nama_pekerjaan' => 'nullable|string|max:255',
@@ -99,6 +135,7 @@ class DataKapalForm extends Component
         return [
             'owner_id' => 'owner',
             'galangan_id' => 'galangan',
+            'proyek_folder_id' => 'folder',
             'nama' => 'nama kapal',
             'deskripsi' => 'deskripsi',
             'nama_pekerjaan' => 'nama pekerjaan',
@@ -163,6 +200,7 @@ class DataKapalForm extends Component
             $data = [
                 'owner_id' => $this->owner_id ?: null,
                 'galangan_id' => $this->galangan_id ?: null,
+                'proyek_folder_id' => $this->proyek_folder_id ?: null,
                 'nama' => $this->nama,
                 'deskripsi' => $this->deskripsi,
                 'nama_pekerjaan' => $this->nama_pekerjaan,
@@ -175,16 +213,22 @@ class DataKapalForm extends Component
             if ($this->editMode) {
                 $this->authorize('update', $this->dataKapal);
                 $service->update($this->dataKapal, $data);
+                $saved = $this->dataKapal->refresh();
                 $message = 'Kapal berhasil diupdate!';
             } else {
                 $this->authorize('create', DataKapal::class);
-                $service->create($data);
+                $saved = $service->create($data);
                 $message = 'Kapal berhasil ditambahkan!';
             }
 
             $this->notifySuccess($message);
 
-            return $this->redirect(route('master-data.data-kapal'), navigate: true);
+            // Kembali ke folder tempat proyek berada setelah disimpan
+            $params = $saved->proyekFolder?->getRouteKey()
+                ? ['folder' => $saved->proyekFolder->getRouteKey()]
+                : [];
+
+            return $this->redirect(route('master-data.data-kapal', $params), navigate: true);
         } catch (AuthorizationException $e) {
             $this->notifyError('Anda tidak memiliki izin untuk melakukan aksi ini.');
         } catch (\Exception $e) {
@@ -204,7 +248,9 @@ class DataKapalForm extends Component
         // Buang draft lokal sebelum navigate kembali ke index
         $this->dispatch('dk-clear-draft');
 
-        return $this->redirect(route('master-data.data-kapal'), navigate: true);
+        $params = $this->folderKey ? ['folder' => $this->folderKey] : [];
+
+        return $this->redirect(route('master-data.data-kapal', $params), navigate: true);
     }
 
     public function render()
@@ -213,6 +259,7 @@ class DataKapalForm extends Component
             'statuses' => DataKapalStatus::cases(),
             'owners' => Owner::active()->orderBy('name')->get(),
             'galangans' => Galangan::active()->orderBy('nama')->get(),
+            'folders' => ProyekFolder::orderBy('name')->get(),
         ]);
     }
 }

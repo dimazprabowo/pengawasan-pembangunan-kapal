@@ -44,8 +44,8 @@
             <dt class="text-[11px] uppercase tracking-wide text-blue-500/80 dark:text-blue-400/70">Periode Pelaksanaan</dt>
             <dd class="text-sm font-medium text-blue-900 dark:text-blue-100">
                 @if($dataKapal->hasPelaksanaan())
-                    {{ $dataKapal->tanggal_mulai_pelaksanaan->translatedFormat('d M Y') }} – {{ $dataKapal->tanggal_selesai_pelaksanaan->translatedFormat('d M Y') }}
-                    <span class="text-xs font-normal text-blue-600 dark:text-blue-300">({{ $dataKapal->waktu_pelaksanaan_hari }} hari)</span>
+                    {{ $dataKapal->tanggal_mulai_pelaksanaan->translatedFormat('d M Y') }} – {{ $dataKapal->tanggal_selesai_efektif->translatedFormat('d M Y') }}
+                    <span class="text-xs font-normal text-blue-600 dark:text-blue-300">({{ $dataKapal->totalDurasiPelaksanaan() }} hari)</span>
                 @else
                     -
                 @endif

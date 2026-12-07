@@ -34,9 +34,9 @@
         </h4>
         @unless($readonly)
             <x-loading-button type="button" wire:click="{{ $addMethod }}" target="{{ $addMethod }}"
-                variant="primary" size="xs" loadingText="Menambah...">
+                variant="soft-primary" size="compact">
                 <x-slot:icon>
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
                     </svg>
                 </x-slot:icon>
@@ -197,7 +197,7 @@
                                         </div>
                                     </div>
                                     <p class="mt-1 text-[11px] text-gray-400 dark:text-gray-500 truncate" title="{{ $newFile->getClientOriginalName() }}">
-                                        {{ $newFile->getClientOriginalName() }} — {{ $newFile->getSize() >= 1048576 ? number_format($newFile->getSize() / 1048576, 2).' MB' : number_format($newFile->getSize() / 1024, 0).' KB' }} — ditambahkan saat disimpan
+                                        {{ $newFile->getClientOriginalName() }} — {{ $newFile->getSize() >= 1048576 ? format_number_id($newFile->getSize() / 1048576, 2).' MB' : format_number_id($newFile->getSize() / 1024, 0).' KB' }} — ditambahkan saat disimpan
                                     </p>
                                     <x-input-error :messages="$errors->get($fotoModel.'.'.$pendingKey.'.file')" class="mt-1" />
                             @endforeach
@@ -206,7 +206,7 @@
                             @foreach($files as $f)
                                 <div class="flex flex-wrap gap-2 mb-2">
                                         <div wire:key="ncf-{{ $f->id }}"
-                                            title="{{ $f->file_name }}{{ $f->file_size ? ' — '.($f->file_size >= 1048576 ? number_format($f->file_size / 1048576, 2).' MB' : number_format($f->file_size / 1024, 0).' KB') : '' }}"
+                                            title="{{ $f->file_name }}{{ $f->file_size ? ' — '.($f->file_size >= 1048576 ? format_number_id($f->file_size / 1048576, 2).' MB' : format_number_id($f->file_size / 1024, 0).' KB') : '' }}"
                                             class="relative w-24 h-20 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden bg-gray-50 dark:bg-gray-900/50 flex items-center justify-center group">
                                             @if($f->isFileProcessing())
                                                 <svg class="animate-spin w-5 h-5 text-blue-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -293,7 +293,7 @@
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
                                                 </svg>
                                                 <span>Tambah File {{ $fileKategori->label() }} (Foto / PDF)</span>
-                                                <span class="text-[10px] text-gray-400 dark:text-gray-500">Maks. {{ number_format(get_max_upload_size('laporan_nc_file') / 1024, 0) }} MB — dikompres otomatis</span>
+                                                <span class="text-[10px] text-gray-400 dark:text-gray-500">Maks. {{ format_number_id(get_max_upload_size('laporan_nc_file') / 1024, 0) }} MB — dikompres otomatis</span>
                                             </div>
                                             <div x-show="uploading" x-cloak class="flex items-center gap-2">
                                                 <svg class="animate-spin w-4 h-4 text-blue-500" fill="none" viewBox="0 0 24 24">

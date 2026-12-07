@@ -19,15 +19,15 @@
             </div>
             <div class="grid grid-cols-3 gap-2 sm:gap-3 text-center">
                 <div class="rounded-xl bg-white/10 px-3 sm:px-4 py-2.5 backdrop-blur">
-                    <p class="text-lg sm:text-xl font-bold">{{ number_format($totalUsers) }}</p>
+                    <p class="text-lg sm:text-xl font-bold">{{ format_number_id($totalUsers, 0) }}</p>
                     <p class="text-[11px] text-blue-200">Pengguna</p>
                 </div>
                 <div class="rounded-xl bg-white/10 px-3 sm:px-4 py-2.5 backdrop-blur">
-                    <p class="text-lg sm:text-xl font-bold">{{ number_format($totalOwners) }}</p>
+                    <p class="text-lg sm:text-xl font-bold">{{ format_number_id($totalOwners, 0) }}</p>
                     <p class="text-[11px] text-blue-200">Owner</p>
                 </div>
                 <div class="rounded-xl bg-white/10 px-3 sm:px-4 py-2.5 backdrop-blur">
-                    <p class="text-lg sm:text-xl font-bold">{{ number_format($totalRoles) }}</p>
+                    <p class="text-lg sm:text-xl font-bold">{{ format_number_id($totalRoles, 0) }}</p>
                     <p class="text-[11px] text-blue-200">Role</p>
                 </div>
             </div>
@@ -71,7 +71,7 @@
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
                         <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">{{ $kpi['label'] }}</p>
-                        <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ number_format($kpi['value']) }}</p>
+                        <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ format_number_id($kpi['value'], 0) }}</p>
                         <p class="mt-1 text-xs text-gray-500 dark:text-gray-400 truncate">{{ $kpi['meta'] }}</p>
                     </div>
                     <div class="p-3 rounded-xl {{ $toneClass[$kpi['tone']] }}">
@@ -240,7 +240,7 @@
                                     <p class="text-[11px] text-blue-700/80 dark:text-blue-300/80">Kapal</p>
                                 </div>
                                 <div class="rounded-lg bg-emerald-50 dark:bg-emerald-900/20 py-2">
-                                    <p class="text-lg font-bold text-emerald-700 dark:text-emerald-300">{{ number_format($detail['kapal']->sum('laporan_harian_count')) }}</p>
+                                    <p class="text-lg font-bold text-emerald-700 dark:text-emerald-300">{{ format_number_id($detail['kapal']->sum('laporan_harian_count'), 0) }}</p>
                                     <p class="text-[11px] text-emerald-700/80 dark:text-emerald-300/80">Laporan Harian</p>
                                 </div>
                                 <div class="rounded-lg {{ $ncOpenGalangan > 0 ? 'bg-red-50 dark:bg-red-900/20' : 'bg-gray-50 dark:bg-gray-700/50' }} py-2">
@@ -266,8 +266,8 @@
 
                                     <div class="mt-3">
                                         <div class="flex justify-between text-[11px] text-gray-500 dark:text-gray-400 mb-1">
-                                            <span>Aktual <strong class="text-gray-800 dark:text-gray-100">{{ $kapal->progress_aktual !== null ? number_format($kapal->progress_aktual, 1) . '%' : '-' }}</strong></span>
-                                            <span>Rencana {{ $kapal->progress_rencana !== null ? number_format($kapal->progress_rencana, 1) . '%' : '-' }}</span>
+                                            <span>Aktual <strong class="text-gray-800 dark:text-gray-100">{{ $kapal->progress_aktual !== null ? format_number_id($kapal->progress_aktual, 1) . '%' : '-' }}</strong></span>
+                                            <span>Rencana {{ $kapal->progress_rencana !== null ? format_number_id($kapal->progress_rencana, 1) . '%' : '-' }}</span>
                                         </div>
                                         <div class="relative h-2 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden">
                                             <div class="h-full rounded-full {{ $kapal->progress_status->barClass() }}" style="width: {{ min(100, max(0, $kapal->progress_aktual ?? 0)) }}%"></div>

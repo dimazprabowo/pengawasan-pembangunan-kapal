@@ -54,21 +54,31 @@ class LaporanMingguanSeeder extends Seeder
 
             // Target realisasi kumulatif: kontrak selesai = 100% bobot,
             // kontrak berjalan = 88% bobot (proyek sedang berjalan).
+            // Pengecualian kapal skenario adendum (KurvaSAdendumSeeder): kontrak
+            // sudah berakhir tapi realisasi baru ±88% — justru alasan adendum.
             $kontrakSelesai = $dataKapal->tanggal_selesai_pelaksanaan?->isPast() ?? false;
-            $targetRatio = $kontrakSelesai ? 1.0 : 0.88;
+            $targetRatio = $dataKapal->nama === KurvaSAdendumSeeder::NAMA_KAPAL
+                ? 0.88
+                : ($kontrakSelesai ? 1.0 : 0.88);
 
-            $this->seedForKapal($dataKapal, $mingguList, $targetRatio, $users, $kurvaService);
+            $this->seedForKapal(
+                $dataKapal, $mingguList,
+                fn (KurvaSWorkGroup $wg): float => (float) $wg->bobot * $targetRatio,
+                $users, $kurvaService
+            );
         }
 
         $this->command->info('Laporan Mingguan seeded successfully.');
     }
 
     /**
-     * Seed seluruh laporan mingguan satu data kapal beserta realisasi
-     * per work group (diskala ke $targetRatio dari bobot) dan lampiran
-     * external contoh.
+     * Seed laporan mingguan satu data kapal untuk daftar minggu apa pun
+     * (kontrak maupun adendum — minggu_ke absolut; dipakai juga
+     * LaporanAdendumSeeder). Realisasi per work group diskala ke target
+     * total $targetOf (closure menerima KurvaSWorkGroup → % proyek yang
+     * diselesaikan di seluruh mingguList).
      */
-    private function seedForKapal(DataKapal $dataKapal, array $mingguList, float $targetRatio, $users, KurvaSService $kurvaService): void
+    public function seedForKapal(DataKapal $dataKapal, array $mingguList, callable $targetOf, $users, KurvaSService $kurvaService): void
     {
         $laporanData = [];
         foreach ($mingguList as $minggu) {
@@ -90,19 +100,23 @@ class LaporanMingguanSeeder extends Seeder
             }
         }
 
-        // Realisasi mingguan per work group: jitter lebar per minggu (55-150% rencana)
-        // agar deviasi naik-turun terlihat di Kurva-S, lalu diskala ke $targetRatio
-        // dari bobot — tiap group punya profil penyelesaian berbeda di akhir kurva.
+        // Realisasi mingguan per work group: mengikuti bentuk rencana (kurva-S)
+        // dengan jitter ±30% per minggu + bias sistematis — minggu awal sedikit
+        // di bawah rencana, mengejar menjelang akhir (pola deviasi real proyek
+        // galangan). Lalu diskala ke target total per group — tiap group punya
+        // profil penyelesaian berbeda di akhir kurva.
+        $weekCount = count($mingguList);
         $realisasiByWg = [];
         foreach ($workGroups as $wg) {
             $raw = [];
-            foreach ($mingguList as $minggu) {
+            foreach ($mingguList as $idx => $minggu) {
                 $plan = $planByWg[$wg->id][$minggu['minggu_ke']] ?? 0.0;
-                $raw[$minggu['minggu_ke']] = $plan * (rand(55, 150) / 100);
+                $progress = ($idx + 1) / $weekCount;
+                $raw[$minggu['minggu_ke']] = $plan * (rand(70, 130) / 100) * (0.75 + 0.45 * $progress);
             }
 
             $sumRaw = array_sum($raw);
-            $target = (float) $wg->bobot * $targetRatio;
+            $target = (float) $targetOf($wg);
             $scale = $sumRaw > 0 ? $target / $sumRaw : 0.0;
 
             $realisasi = [];
@@ -199,10 +213,15 @@ class LaporanMingguanSeeder extends Seeder
                     // — wajib untuk lampiran eksternal di dokumen Word.
                     $pages = app(PdfPageService::class)->render($filePath, 'laporan-external/pages');
 
+                    $kategori = ['galangan', 'sertifikat', 'lainnya'][($laporan->id + $j) % 3];
                     LaporanExternal::create([
                         'laporan_mingguan_id' => $laporan->id,
+                        'kategori' => $kategori,
                         'judul' => $judul,
                         'deskripsi' => 'Dokumen pendukung laporan minggu ke-'.$data['minggu_ke'],
+                        'nomor_dokumen' => $kategori === 'sertifikat' ? 'BKI-'.$laporan->id.'-'.($j + 1) : null,
+                        'tempat' => $kategori === 'sertifikat' ? 'Jakarta' : null,
+                        'tanggal_terbit' => $kategori === 'sertifikat' ? $data['periode_mulai'] : null,
                         'file_path' => $filePath,
                         'file_name' => $fileName,
                         'file_size' => $fileSize,

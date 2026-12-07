@@ -460,10 +460,10 @@
                                 <svg wire:loading wire:target="signedFile" class="animate-spin w-8 h-8 text-blue-500" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
                                 @if(is_object($signedFile))
                                     <span class="text-sm font-medium text-gray-700 dark:text-gray-200">{{ $signedFile->getClientOriginalName() }}</span>
-                                    <span class="text-xs text-gray-400">{{ number_format($signedFile->getSize() / 1024, 0) }} KB — klik untuk ganti</span>
+                                    <span class="text-xs text-gray-400">{{ format_number_id($signedFile->getSize() / 1024, 0) }} KB — klik untuk ganti</span>
                                 @else
                                     <span class="text-sm text-gray-500 dark:text-gray-400">Klik untuk pilih file — {{ strtoupper(get_allowed_mimes('laporan_nc_form')) }}</span>
-                                    <span class="text-xs text-gray-400">Maks. {{ number_format(get_max_upload_size('laporan_nc_form') / 1024, 0) }} MB</span>
+                                    <span class="text-xs text-gray-400">Maks. {{ format_number_id(get_max_upload_size('laporan_nc_form') / 1024, 0) }} MB</span>
                                 @endif
                                 <input id="signedFile" type="file" wire:model="signedFile" accept=".{{ implode(',.', get_allowed_mimes_array('laporan_nc_form')) }}" class="hidden">
                             </label>

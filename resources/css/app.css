@@ -219,3 +219,16 @@ html.dark::-webkit-scrollbar-thumb {
     color: #d1d5db;
 }
 .dark .leaflet-control-attribution a { color: #93c5fd; }
+
+/* Sembunyikan spinner native input[type=number] — dipakai pada input yang
+   sudah punya suffix overlay (mis. %) agar kontrol tidak tumpang tindih. */
+.no-spin {
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+.no-spin::-webkit-outer-spin-button,
+.no-spin::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}

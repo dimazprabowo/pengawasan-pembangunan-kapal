@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\DataKapalStatus;
 use App\Services\FilePathService;
+use App\Services\KontrakPeriodeService;
 use App\Traits\HasEncryptedRouteKey;
 use App\Traits\HasUserStamps;
 use Carbon\Carbon;
@@ -48,6 +49,7 @@ class DataKapal extends Model
     protected $fillable = [
         'owner_id',
         'galangan_id',
+        'proyek_folder_id',
         'nama',
         'deskripsi',
         'nama_pekerjaan',
@@ -89,6 +91,9 @@ class DataKapal extends Model
             if (empty($dataKapal->kode)) {
                 $dataKapal->kode = static::generateKode();
             }
+            if (empty($dataKapal->proyek_folder_id)) {
+                $dataKapal->proyek_folder_id = ProyekFolder::defaultFolderId();
+            }
         });
     }
 
@@ -114,7 +119,7 @@ class DataKapal extends Model
     {
         return LogOptions::defaults()
             ->useLogName('data_kapal')
-            ->logOnly(['kode', 'owner_id', 'galangan_id', 'nama', 'nama_pekerjaan', 'nomor_kontrak_galangan', 'nomor_kontrak_pengawas', 'nomor_kontrak_gambar', 'deskripsi', 'status', 'tanggal_mulai_pelaksanaan', 'waktu_pelaksanaan_hari'])
+            ->logOnly(['kode', 'owner_id', 'galangan_id', 'proyek_folder_id', 'nama', 'nama_pekerjaan', 'nomor_kontrak_galangan', 'nomor_kontrak_pengawas', 'nomor_kontrak_gambar', 'deskripsi', 'status', 'tanggal_mulai_pelaksanaan', 'waktu_pelaksanaan_hari'])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs();
     }
@@ -127,6 +132,11 @@ class DataKapal extends Model
     public function galangan(): BelongsTo
     {
         return $this->belongsTo(Galangan::class);
+    }
+
+    public function proyekFolder(): BelongsTo
+    {
+        return $this->belongsTo(ProyekFolder::class);
     }
 
     public function laporanHarian(): HasMany
@@ -152,6 +162,11 @@ class DataKapal extends Model
     public function kurvaSWorkGroups(): HasMany
     {
         return $this->hasMany(KurvaSWorkGroup::class)->orderBy('sort_order');
+    }
+
+    public function kurvaSAdendums(): HasMany
+    {
+        return $this->hasMany(KurvaSAdendum::class)->orderBy('nomor');
     }
 
     public function drawingRegisters(): HasMany
@@ -221,6 +236,7 @@ class DataKapal extends Model
 
     /**
      * Tanggal selesai pelaksanaan = tanggal mulai + waktu hari - 1 (hari kalender, inklusif).
+     * Khusus periode KONTRAK — tidak mencakup adendum (lihat tanggal_selesai_efektif).
      */
     public function getTanggalSelesaiPelaksanaanAttribute(): ?Carbon
     {
@@ -232,23 +248,44 @@ class DataKapal extends Model
     }
 
     /**
-     * Sisa hari kalender sampai pelaksanaan selesai (negatif = lewat waktu, null = pelaksanaan belum diisi).
+     * Tanggal selesai EFEKTIF proyek: akhir adendum terakhir bila ada,
+     * selain itu akhir kontrak. Dipakai untuk "masih berjalan" (sisa hari,
+     * batas tanggal laporan) — adendum sah memperpanjang pelaksanaan.
+     */
+    public function getTanggalSelesaiEfektifAttribute(): ?Carbon
+    {
+        return app(KontrakPeriodeService::class)->getTanggalSelesaiAkhir($this);
+    }
+
+    /**
+     * Total durasi pelaksanaan = waktu kontrak + Σ durasi tiap adendum (hari kalender).
+     */
+    public function totalDurasiPelaksanaan(): int
+    {
+        return (int) ($this->waktu_pelaksanaan_hari ?? 0)
+            + (int) $this->kurvaSAdendums->sum('durasi_hari');
+    }
+
+    /**
+     * Sisa hari kalender sampai pelaksanaan selesai — mengikuti tanggal
+     * selesai efektif (termasuk adendum). Negatif = lewat waktu, null = belum diisi.
      */
     public function sisaHariPelaksanaan(): ?int
     {
-        return $this->tanggal_selesai_pelaksanaan
-            ? (int) now()->startOfDay()->diffInDays($this->tanggal_selesai_pelaksanaan, false)
+        return $this->tanggal_selesai_efektif
+            ? (int) now()->startOfDay()->diffInDays($this->tanggal_selesai_efektif, false)
             : null;
     }
 
     /**
-     * Realisasi & sisa hari pelaksanaan s.d. cutoff (inklusif, clamp jangka).
+     * Realisasi & sisa hari pelaksanaan s.d. cutoff (inklusif, clamp jangka
+     * efektif kontrak + adendum).
      *
      * @return array{0: int, 1: int} [realisasi, sisa]
      */
     public function progresWaktuPelaksanaan(?CarbonInterface $cutoff): array
     {
-        $jangka = (int) ($this->waktu_pelaksanaan_hari ?? 0);
+        $jangka = $this->totalDurasiPelaksanaan();
         $realisasi = ($this->tanggal_mulai_pelaksanaan && $cutoff)
             ? min(max(0, (int) $this->tanggal_mulai_pelaksanaan->diffInDays($cutoff) + 1), $jangka)
             : 0;
@@ -264,7 +301,7 @@ class DataKapal extends Model
      */
     public static function infoUmumRows(?self $dk, ?CarbonInterface $cutoff): array
     {
-        $jangka = (int) ($dk?->waktu_pelaksanaan_hari ?? 0);
+        $jangka = $dk?->totalDurasiPelaksanaan() ?? 0;
         [$realisasi, $sisa] = $dk?->progresWaktuPelaksanaan($cutoff) ?? [0, 0];
         $tanggal = fn ($d) => $d ? $d->copy()->locale('id')->translatedFormat('d F Y') : '-';
 

@@ -15,8 +15,13 @@ return new class extends Migration
             $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('laporan_mingguan_id')->nullable()->constrained('laporan_mingguan')->cascadeOnDelete();
             $table->foreignId('laporan_bulanan_id')->nullable()->constrained('laporan_bulanan')->cascadeOnDelete();
+            $table->string('kategori', 20)->default('lainnya');
             $table->string('judul');
             $table->text('deskripsi')->nullable();
+            $table->date('tanggal_terbit')->nullable();
+            $table->date('tanggal_kadaluarsa')->nullable();
+            $table->string('tempat', 150)->nullable();
+            $table->string('nomor_dokumen', 150)->nullable();
             $table->string('file_path')->nullable();
             $table->string('file_name')->nullable();
             $table->unsignedBigInteger('file_size')->nullable();
@@ -28,6 +33,7 @@ return new class extends Migration
 
             $table->index('laporan_mingguan_id');
             $table->index('laporan_bulanan_id');
+            $table->index('kategori');
             $table->index('file_status');
         });
     }

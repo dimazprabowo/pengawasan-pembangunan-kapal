@@ -2,10 +2,13 @@
 
 namespace App\Livewire\Traits;
 
+use App\Enums\LaporanExternalKategori;
+use App\Models\LaporanExternal;
 use App\Models\LaporanHarian;
 use App\Services\LaporanHarianService;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 
 trait HasHarianExternal
@@ -30,7 +33,17 @@ trait HasHarianExternal
     {
         $this->authorizeExternal();
         abort_unless(isset($this->laporan) ? $day === 0 : isset($this->items[$day]), 404);
-        $this->laporanExternal[$day][] = ['id' => (string) Str::uuid(), 'judul' => '', 'deskripsi' => '', 'file' => null];
+        $this->laporanExternal[$day][] = [
+            'id' => (string) Str::uuid(),
+            'kategori' => null,
+            'judul' => '',
+            'deskripsi' => '',
+            'tanggal_terbit' => null,
+            'tanggal_kadaluarsa' => null,
+            'tempat' => '',
+            'nomor_dokumen' => '',
+            'file' => null,
+        ];
     }
 
     public function removeExternalFile(int $day, int $index): void
@@ -91,8 +104,13 @@ trait HasHarianExternal
     {
         $this->laporanExternal[0] = $this->laporan->laporanExternal()->get()->map(fn ($row) => [
             'id' => $row->id,
+            'kategori' => $row->kategori?->value,
             'judul' => $row->judul,
             'deskripsi' => $row->deskripsi,
+            'tanggal_terbit' => $row->tanggal_terbit?->format('Y-m-d'),
+            'tanggal_kadaluarsa' => $row->tanggal_kadaluarsa?->format('Y-m-d'),
+            'tempat' => $row->tempat,
+            'nomor_dokumen' => $row->nomor_dokumen,
             'file' => null,
             'file_status' => $row->file_status,
             'file_error' => $row->file_error,
@@ -127,8 +145,14 @@ trait HasHarianExternal
     protected function validateHarianExternal(): void
     {
         $rules = [
+            'laporanExternal.*.*' => [LaporanExternal::sertifikatValidationRule()],
+            'laporanExternal.*.*.kategori' => ['required', Rule::enum(LaporanExternalKategori::class)],
             'laporanExternal.*.*.judul' => 'required|string|max:255',
             'laporanExternal.*.*.deskripsi' => 'nullable|string|max:1000',
+            'laporanExternal.*.*.tanggal_terbit' => 'nullable|date',
+            'laporanExternal.*.*.tanggal_kadaluarsa' => 'nullable|date',
+            'laporanExternal.*.*.tempat' => 'nullable|string|max:150',
+            'laporanExternal.*.*.nomor_dokumen' => 'nullable|string|max:150',
             'laporanExternal.*.*.file' => file_upload_validation_rule('laporan_external', false),
         ];
         foreach ($this->laporanExternal as $day => $rows) {
@@ -140,8 +164,13 @@ trait HasHarianExternal
             }
         }
         $this->validate($rules, [], [
+            'laporanExternal.*.*.kategori' => 'kategori dokumen pendukung',
             'laporanExternal.*.*.judul' => 'judul dokumen pendukung',
             'laporanExternal.*.*.deskripsi' => 'deskripsi dokumen pendukung',
+            'laporanExternal.*.*.tanggal_terbit' => 'tanggal terbit',
+            'laporanExternal.*.*.tanggal_kadaluarsa' => 'tanggal kadaluarsa',
+            'laporanExternal.*.*.tempat' => 'tempat/kota',
+            'laporanExternal.*.*.nomor_dokumen' => 'nomor sertifikat/dokumen',
             'laporanExternal.*.*.file' => 'file dokumen pendukung',
         ]);
     }

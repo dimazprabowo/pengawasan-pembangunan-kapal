@@ -13,6 +13,7 @@ use App\Models\KurvaSWorkGroup;
 use App\Models\LaporanBulanan;
 use App\Services\FilePathService;
 use App\Services\FileStorageService;
+use App\Services\KontrakPeriodeService;
 use App\Services\KurvaSService;
 use App\Services\LaporanBulananService;
 use App\Services\LaporanDocumentService;
@@ -384,7 +385,7 @@ class LaporanBulananShow extends Component
         return Storage::disk()->download($external->file_path, $downloadFileName);
     }
 
-    public function render(LaporanBulananService $service, KurvaSService $kurvaSService)
+    public function render(LaporanBulananService $service, KurvaSService $kurvaSService, KontrakPeriodeService $periodeService)
     {
         $chartData = [];
         $totalRencana = null;
@@ -421,6 +422,9 @@ class LaporanBulananShow extends Component
             'totalAktual' => $totalAktual,
             'progressHistory' => $progressHistory,
             'workGroupsForHistory' => $workGroupsForHistory,
+            'bulanAdendumNomor' => ($this->laporan->dataKapal && $this->laporan->bulan_ke)
+                ? $periodeService->getBulanPeriode($this->laporan->dataKapal, (int) $this->laporan->bulan_ke)['adendum_nomor'] ?? null
+                : null,
         ]);
     }
 }

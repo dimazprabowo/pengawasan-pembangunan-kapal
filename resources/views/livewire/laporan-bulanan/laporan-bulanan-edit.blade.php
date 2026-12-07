@@ -118,7 +118,7 @@
     {{-- Data Proyek Info Card --}}
     <x-data-kapal-info-card :data-kapal="$dataKapal" />
 
-    <form wire:submit="save" x-on:submit="localStorage.removeItem(draftKey)">
+    <form wire:submit="save">
         {{-- Form Card --}}
         <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
             <div class="p-6">

@@ -72,7 +72,7 @@
                         @foreach($workGroupsForInput as $wg)
                         <tr class="hover:bg-blue-50/50 dark:hover:bg-blue-900/10">
                             <td class="sticky left-0 z-10 bg-white dark:bg-gray-800 px-3 py-2 font-medium text-gray-800 dark:text-gray-200">{{ $wg['nama'] }}</td>
-                            <td class="px-3 py-2 text-center text-gray-600 dark:text-gray-400">{{ number_format($wg['bobot'], 2) }}</td>
+                            <td class="px-3 py-2 text-center text-gray-600 dark:text-gray-400">{{ format_number_id($wg['bobot'], 2) }}</td>
                             <td class="px-3 py-2">
                                 <div class="relative">
                                     <input type="number" step="0.01" min="0" max="{{ number_format((float) $wg['bobot'], 2, '.', '') }}"
@@ -93,7 +93,7 @@
                             <td class="px-3 py-2 text-right tabular-nums font-medium
                                 {{ $exceedsBobot ? 'text-red-600 dark:text-red-400 font-bold' : 'text-gray-700 dark:text-gray-300' }}">
                                 <span wire:loading.remove wire:target="progressPerGroup.{{ $wg['work_group_id'] }}">
-                                    {{ number_format($totalKontribusi, 2) }}%
+                                    {{ format_number_id($totalKontribusi, 2) }}%
                                 </span>
                                 <svg wire:loading wire:target="progressPerGroup.{{ $wg['work_group_id'] }}" class="animate-spin w-4 h-4 text-blue-500 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -107,11 +107,11 @@
                         <tr class="bg-blue-100 dark:bg-blue-950 font-semibold">
                             <td class="sticky left-0 z-10 bg-blue-100 dark:bg-blue-950 px-3 py-2 text-xs text-blue-700 dark:text-blue-300 uppercase">Total</td>
                             <td class="px-3 py-2 text-center text-xs text-blue-700 dark:text-blue-300">
-                                {{ number_format(collect($workGroupsForInput)->sum('bobot'), 2) }}%
+                                {{ format_number_id(collect($workGroupsForInput)->sum('bobot'), 2) }}%
                             </td>
                             <td class="px-3 py-2 text-right text-xs text-blue-700 dark:text-blue-300 tabular-nums">
                                 <span wire:loading.remove wire:target="progressPerGroup">
-                                    {{ number_format($this->totalKontribusi, 2) }}%
+                                    {{ format_number_id($this->totalKontribusi, 2) }}%
                                 </span>
                                 <svg wire:loading wire:target="progressPerGroup" class="animate-spin w-4 h-4 text-blue-500 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -120,7 +120,7 @@
                             </td>
                             <td class="px-3 py-2 text-right text-xs text-blue-700 dark:text-blue-300 tabular-nums">
                                 <span wire:loading.remove wire:target="progressPerGroup">
-                                    {{ number_format($this->totalAllKontribusiHistory, 2) }}%
+                                    {{ format_number_id($this->totalAllKontribusiHistory, 2) }}%
                                 </span>
                                 <svg wire:loading wire:target="progressPerGroup" class="animate-spin w-4 h-4 text-blue-500 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>

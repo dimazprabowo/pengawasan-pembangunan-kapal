@@ -18,7 +18,7 @@
                         <div class="flex flex-col min-w-0">
                             <h3 class="text-sm font-semibold text-gray-900 dark:text-white truncate">{{ $lampiran->file_name }}</h3>
                             <p class="text-xs text-gray-500 dark:text-gray-400">
-                                Ukuran: {{ number_format($lampiran->file_size / 1024, 0) }} KB
+                                Ukuran: {{ format_number_id($lampiran->file_size / 1024, 0) }} KB
                             </p>
                         </div>
                     </div>

@@ -7,6 +7,7 @@ use App\Jobs\ProcessLaporanLampiran;
 use App\Models\DataKapal;
 use App\Models\KurvaSWorkGroup;
 use App\Models\LaporanAktivitas;
+use App\Models\LaporanExternal;
 use App\Models\LaporanHarian;
 use App\Models\LaporanLampiran;
 use App\Traits\SortsQuery;
@@ -102,8 +103,10 @@ class LaporanHarianService
                 }
                 $temp = app(FileStorageService::class)->storeTemp($file, 'laporan-external');
                 $external = $report->laporanExternal()->create([
+                    'kategori' => $row['kategori'] ?? 'lainnya',
                     'judul' => trim($row['judul']),
                     'deskripsi' => trim($row['deskripsi'] ?? '') ?: null,
+                    ...LaporanExternal::sertifikatAttributes($row),
                     'file_name' => $file->getClientOriginalName(),
                     'file_status' => 'pending',
                 ]);
@@ -295,6 +298,15 @@ class LaporanHarianService
         foreach ($laporanHarian->laporanExternal as $external) {
             $this->deleteExternal($laporanHarian, $external->id);
         }
+
+        // Lepas pivot mingguan (setelah invalidateHarian yang membacanya):
+        // soft delete tidak memicu FK cascade, jadi pivot dibersihkan manual.
+        $lampiranIds = $laporanHarian->lampiran->pluck('id');
+        if ($lampiranIds->isNotEmpty()) {
+            DB::table('laporan_mingguan_lampiran')->whereIn('laporan_lampiran_id', $lampiranIds)->delete();
+        }
+        app(LaporanMingguanService::class)->releaseHarianFromOtherMingguan([$laporanHarian->id]);
+
         $laporanHarian->delete();
     }
 

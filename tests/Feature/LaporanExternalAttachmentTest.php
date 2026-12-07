@@ -18,13 +18,16 @@ use App\Services\WordStyleService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\ViewErrorBag;
+use Livewire\Livewire;
 use PhpOffice\PhpWord\IOFactory;
 use PhpOffice\PhpWord\PhpWord;
 use PhpOffice\PhpWord\TemplateProcessor;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 use Symfony\Component\Process\Process;
+use Tests\Support\ExternalSectionHost;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -52,17 +55,42 @@ class LaporanExternalAttachmentTest extends TestCase
     {
         $filename = str_repeat('nama-dokumen-pendukung-', 12).'.pdf';
         $documents = [
-            ['id' => 1, 'judul' => 'Judul dokumen tersimpan', 'deskripsi' => 'Deskripsi panjang',
+            ['id' => 1, 'kategori' => 'galangan', 'judul' => 'Judul dokumen tersimpan', 'deskripsi' => 'Deskripsi panjang',
                 'file_status' => 'completed', 'existing_file_name' => $filename, 'existing_file_size' => 1234],
-            ['id' => 'new-1', 'judul' => '', 'deskripsi' => '',
-                'file' => UploadedFile::fake()->create($filename, 1, 'application/pdf')],
+            ['id' => 'new-1', 'kategori' => 'galangan', 'judul' => '', 'deskripsi' => '', 'file' => null],
         ];
         view()->share('errors', new ViewErrorBag);
-        $view = $this->blade('<x-laporan-mingguan.external-reports-section :laporanExternal="$documents" :deletingExternalId="null" />', compact('documents'));
-        $view->assertSee('Dokumen Pendukung')->assertSee('Tambah Dokumen')
-            ->assertSee($filename)->assertDontSee('truncate');
-        $this->assertDocumentCardLayout((string) $view, $filename);
-        $this->assertStringContainsString('grid-cols-[1rem_minmax(0,1fr)_auto]', (string) $view);
+        $component = Livewire::test(ExternalSectionHost::class, ['laporanExternal' => $documents])
+            ->set('laporanExternal.1.file', UploadedFile::fake()->create($filename, 1, 'application/pdf'));
+        $component->assertSee('Dokumen Pendukung')->assertSee($filename);
+        $html = $component->html();
+        foreach (['Dokumen Galangan', 'Sertifikat dan Dokumen Kapal', 'Lainnya'] as $label) {
+            $this->assertStringContainsString($label, $html);
+        }
+        $this->assertDocumentCardLayout($html, $filename);
+        $this->assertStringContainsString('grid-cols-[1rem_minmax(0,1fr)_auto]', $html);
+        $this->assertStringContainsString('Dokumen #1', $html);
+        $this->assertStringContainsString('Dokumen #2', $html);
+    }
+
+    #[Test]
+    public function form_dokumen_pendukung_sertifikat_menampilkan_field_metadata(): void
+    {
+        view()->share('errors', new ViewErrorBag);
+        $documents = [
+            ['id' => 'new-s1', 'kategori' => 'sertifikat', 'judul' => '', 'deskripsi' => '',
+                'tanggal_terbit' => null, 'tanggal_kadaluarsa' => null, 'tempat' => '', 'nomor_dokumen' => '', 'file' => null],
+        ];
+        $html = Livewire::test(ExternalSectionHost::class, ['laporanExternal' => $documents])->html();
+        $this->assertStringContainsString('No. Sertifikat / Dokumen', $html);
+        $this->assertStringContainsString('Tempat / Kota', $html);
+        $this->assertStringContainsString('Tanggal Terbit', $html);
+        $this->assertStringContainsString('Tanggal Kadaluarsa', $html);
+        $this->assertStringContainsString('seumur hidup', $html);
+
+        $documents[0]['kategori'] = 'galangan';
+        $html = Livewire::test(ExternalSectionHost::class, ['laporanExternal' => $documents])->html();
+        $this->assertStringNotContainsString('No. Sertifikat / Dokumen', $html);
     }
 
     #[Test]
@@ -85,8 +113,9 @@ class LaporanExternalAttachmentTest extends TestCase
             $this->assertNotContains('w-full', $classes);
             $this->assertStringNotContainsString('flex-col', $button->parentNode->getAttribute('class'));
         }
-        $default = $this->blade('<x-laporan-mingguan.external-reports-section :laporan-external="[]" :deleting-external-id="null" />');
-        $default->assertSee('bg-blue-600')->assertSee('Menambahkan...');
+        $default = (string) $this->blade('<x-laporan-mingguan.external-reports-section :laporan-external="[]" :deleting-external-id="null" />');
+        $this->assertSame(1, substr_count($default, 'wire:click="addExternalReport"'));
+        $this->assertStringNotContainsString("'galangan'", $default);
     }
 
     private function assertDocumentCardLayout(string $html, string $filename): void
@@ -94,12 +123,12 @@ class LaporanExternalAttachmentTest extends TestCase
         $dom = new \DOMDocument;
         @$dom->loadHTML('<?xml encoding="UTF-8">'.$html, LIBXML_NONET);
         $xpath = new \DOMXPath($dom);
-        $cards = $xpath->query('//div[contains(@class, "grid-cols-[1.25rem_minmax(0,1fr)_auto]")]');
+        $cards = $xpath->query('//div[contains(@class, "grid-cols-[1.25rem_minmax(0,1fr)]") or contains(@class, "grid-cols-[auto_1.25rem_minmax(0,1fr)_auto]")]');
         $this->assertSame(1, $cards->length);
         $content = $xpath->query('./div[contains(@class, "min-w-0") and contains(@class, "[overflow-wrap:anywhere]")]', $cards->item(0));
         $this->assertSame(1, $content->length);
         $this->assertStringContainsString($filename, $content->item(0)->textContent);
-        $this->assertSame(3, $xpath->query('./*', $cards->item(0))->length);
+        $this->assertGreaterThanOrEqual(2, $xpath->query('./*', $cards->item(0))->length);
     }
 
     #[Test]
@@ -269,7 +298,7 @@ class LaporanExternalAttachmentTest extends TestCase
     }
 
     #[Test]
-    public function daftar_dokumen_pendukung_hanya_memuat_judul_dan_deskripsi(): void
+    public function daftar_dokumen_pendukung_digrouping_per_kategori_dengan_meta_sertifikat(): void
     {
         Storage::fake('local');
         foreach ([
@@ -284,8 +313,11 @@ class LaporanExternalAttachmentTest extends TestCase
             $processor = new TemplateProcessor($path);
             $laporan = new $model;
             $laporan->setRelation('laporanExternal', collect([
-                new LaporanExternal(['judul' => 'Berita Acara Uji', 'deskripsi' => 'Hasil pemeriksaan tangki', 'file_name' => 'rahasia-nama-file.pdf', 'file_path' => 'dokumen.pdf']),
-                new LaporanExternal(['judul' => 'Dokumen Tanpa Deskripsi', 'file_name' => 'lain.pdf', 'file_path' => 'lain.pdf']),
+                new LaporanExternal(['kategori' => 'lainnya', 'judul' => 'Dokumen Lainnya', 'file_name' => 'lain.pdf', 'file_path' => 'lain.pdf']),
+                new LaporanExternal(['kategori' => 'sertifikat', 'judul' => 'Sertifikat BKI', 'deskripsi' => 'Class certificate',
+                    'nomor_dokumen' => 'SRT-001', 'tempat' => 'Jakarta', 'tanggal_terbit' => '2026-01-10',
+                    'file_name' => 'sertif.pdf', 'file_path' => 'sertif.pdf']),
+                new LaporanExternal(['kategori' => 'galangan', 'judul' => 'Berita Acara Uji', 'deskripsi' => 'Hasil pemeriksaan tangki', 'file_name' => 'rahasia-nama-file.pdf', 'file_path' => 'dokumen.pdf']),
             ]));
             (new \ReflectionMethod($service, 'fillExternal'))->invoke(app($service), $processor, $laporan);
             $processor->saveAs($path);
@@ -296,19 +328,69 @@ class LaporanExternalAttachmentTest extends TestCase
                 $this->assertTrue($dom->loadXML($zip->getFromName('word/document.xml'), LIBXML_NONET));
                 $xpath = new \DOMXPath($dom);
                 $xpath->registerNamespace('w', 'http://schemas.openxmlformats.org/wordprocessingml/2006/main');
-                foreach ($xpath->query('//w:tbl/w:tr') as $row) {
-                    $this->assertSame(2, $xpath->query('w:tc', $row)->length);
+                $rows = $xpath->query('//w:tbl/w:tr');
+                // Header kolom + 3 baris judul kategori + 3 baris item
+                $this->assertSame(7, $rows->length);
+                $this->assertSame('No', $xpath->evaluate('string((//w:tbl/w:tr)[1]/w:tc[1]//w:t)'));
+                $this->assertSame('Judul', $xpath->evaluate('string((//w:tbl/w:tr)[1]/w:tc[2]//w:t)'));
+                $this->assertSame('Deskripsi', $xpath->evaluate('string((//w:tbl/w:tr)[1]/w:tc[3]//w:t)'));
+                $this->assertStringContainsString('1. DOKUMEN GALANGAN', $dom->textContent);
+                $this->assertStringContainsString('2. SERTIFIKAT DAN DOKUMEN KAPAL', $dom->textContent);
+                $this->assertStringContainsString('3. LAINNYA', $dom->textContent);
+                // Baris judul kategori span semua kolom
+                foreach ([2, 4, 6] as $groupRow) {
+                    $this->assertSame(1, $xpath->query('w:tc', $rows->item($groupRow - 1))->length);
                 }
-                $this->assertSame('Judul', $xpath->evaluate('string((//w:tbl/w:tr)[1]/w:tc[1]//w:t)'));
-                $this->assertSame('Deskripsi', $xpath->evaluate('string((//w:tbl/w:tr)[1]/w:tc[2]//w:t)'));
+                // Penomoran sub-item {grup}.{urut}
+                $this->assertSame('1.1', $xpath->evaluate('string((//w:tbl/w:tr)[3]/w:tc[1]//w:t)'));
+                $this->assertSame('2.1', $xpath->evaluate('string((//w:tbl/w:tr)[5]/w:tc[1]//w:t)'));
+                $this->assertSame('3.1', $xpath->evaluate('string((//w:tbl/w:tr)[7]/w:tc[1]//w:t)'));
                 $this->assertStringContainsString('Hasil pemeriksaan tangki', $dom->textContent);
-                $this->assertSame('-', $xpath->evaluate('string((//w:tbl/w:tr)[3]/w:tc[2]//w:t)'));
+                // Meta sertifikat tercetak di sel deskripsi; kadaluarsa kosong = seumur hidup
+                $this->assertStringContainsString('No. Dokumen: SRT-001', $dom->textContent);
+                $this->assertStringContainsString('Tempat: Jakarta', $dom->textContent);
+                $this->assertStringContainsString('Seumur hidup', $dom->textContent);
                 $this->assertStringNotContainsString('rahasia-nama-file.pdf', $dom->textContent);
                 $this->assertStringNotContainsString('lain.pdf', $dom->textContent);
             } finally {
                 $zip->close();
             }
         }
+    }
+
+    #[Test]
+    public function validasi_sertifikat_mewajibkan_field_metadata_kecuali_kadaluarsa(): void
+    {
+        $rule = LaporanExternal::sertifikatValidationRule();
+        $make = fn (array $rows) => Validator::make(
+            ['rows' => $rows], ['rows.*' => [$rule]]);
+
+        $this->assertTrue($make([['kategori' => 'galangan']])->passes());
+        $this->assertTrue($make([['kategori' => 'sertifikat']])->fails());
+        $this->assertTrue($make([[
+            'kategori' => 'sertifikat',
+            'tanggal_terbit' => '2026-01-10', 'tempat' => 'Jakarta', 'nomor_dokumen' => 'SRT-1',
+            'tanggal_kadaluarsa' => null,
+        ]])->passes());
+        $this->assertTrue($make([[
+            'kategori' => 'sertifikat',
+            'tanggal_terbit' => '2026-01-10', 'tempat' => 'Jakarta', 'nomor_dokumen' => 'SRT-1',
+            'tanggal_kadaluarsa' => '2025-01-01',
+        ]])->fails());
+    }
+
+    #[Test]
+    public function sorted_by_kategori_mengurutkan_galangan_sertifikat_lainnya(): void
+    {
+        $externals = collect([
+            new LaporanExternal(['kategori' => 'lainnya', 'judul' => 'c']),
+            new LaporanExternal(['kategori' => 'sertifikat', 'judul' => 'b']),
+            new LaporanExternal(['kategori' => 'galangan', 'judul' => 'a']),
+        ]);
+        $this->assertSame(
+            ['galangan', 'sertifikat', 'lainnya'],
+            LaporanExternal::sortedByKategori($externals)->pluck('kategori.value')->all()
+        );
     }
 
     #[Test]

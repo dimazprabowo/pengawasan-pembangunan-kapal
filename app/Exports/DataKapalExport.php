@@ -21,17 +21,21 @@ class DataKapalExport implements FromCollection, ShouldAutoSize, WithHeadings, W
 
     protected $ownerFilter;
 
-    public function __construct($search = '', $statusFilter = '', $ownerFilter = null)
+    protected $folderScope;
+
+    public function __construct($search = '', $statusFilter = '', $ownerFilter = null, ?int $folderScope = null)
     {
         $this->search = $search;
         $this->statusFilter = $statusFilter;
         $this->ownerFilter = $ownerFilter;
+        $this->folderScope = $folderScope;
     }
 
     public function collection(): Collection
     {
         return DataKapal::with('owner')
             ->withCount(['laporanHarian', 'laporanMingguan', 'laporanBulanan'])
+            ->when($this->folderScope !== null, fn ($q) => $q->where('proyek_folder_id', $this->folderScope))
             ->when($this->search, function ($q) {
                 $q->where(function ($q) {
                     $q->where('nama', 'like', "%{$this->search}%")

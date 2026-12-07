@@ -187,33 +187,39 @@ document.addEventListener('alpine:init', () => {
             buildDatasets(c, rawData) {
                 const src = (rawData !== undefined) ? rawData : this.chartData;
                 if (!src || !src.rencana) return [];
-                return [
-                    {
-                        label          : 'Rencana (%)',
-                        data           : [...(src.rencana || [])],
-                        borderColor    : c.rencana.border,
-                        backgroundColor: c.rencana.bg,
-                        borderWidth    : 2.5,
-                        pointRadius    : 4,
-                        pointHoverRadius: 6,
-                        pointBackgroundColor: c.rencana.border,
-                        fill           : true,
-                        tension        : 0.35,
-                    },
-                    {
-                        label          : 'Aktual (%)',
-                        data           : [...(src.aktual || [])],
-                        borderColor    : c.aktual.border,
-                        backgroundColor: c.aktual.bg,
-                        borderWidth    : 2.5,
-                        pointRadius    : 4,
-                        pointHoverRadius: 6,
-                        pointBackgroundColor: c.aktual.border,
-                        fill           : true,
-                        tension        : 0.35,
-                        spanGaps       : false,
-                    },
+                const rencanaStyle = {
+                    borderColor    : c.rencana.border,
+                    backgroundColor: c.rencana.bg,
+                    borderWidth    : 2.5,
+                    pointRadius    : 4,
+                    pointHoverRadius: 6,
+                    pointBackgroundColor: c.rencana.border,
+                    fill           : true,
+                    tension        : 0.35,
+                    spanGaps       : false,
+                };
+                const datasets = [
+                    { label: 'Rencana (%)',        data: [...(src.rencana || [])],         ...rencanaStyle },
                 ];
+                // Seri rencana adendum = segmen TERPISAH dari rencana kontrak
+                // (berpangkal di minggu kontrak terakhir) — tidak disambung.
+                if ((src.rencana_adendum || []).some(v => v !== null)) {
+                    datasets.push({ label: 'Rencana Adendum (%)', data: [...src.rencana_adendum], ...rencanaStyle });
+                }
+                datasets.push({
+                    label          : 'Aktual (%)',
+                    data           : [...(src.aktual || [])],
+                    borderColor    : c.aktual.border,
+                    backgroundColor: c.aktual.bg,
+                    borderWidth    : 2.5,
+                    pointRadius    : 4,
+                    pointHoverRadius: 6,
+                    pointBackgroundColor: c.aktual.border,
+                    fill           : true,
+                    tension        : 0.35,
+                    spanGaps       : false,
+                });
+                return datasets;
             },
 
             init() {
@@ -232,6 +238,40 @@ document.addEventListener('alpine:init', () => {
                     if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
 
                     const c = this.getColors();
+                    const isDark = () => document.documentElement.classList.contains('dark');
+
+                    // Plugin: shading area adendum di sisi kanan grafik — mulai
+                    // dari tick minggu kontrak TERAKHIR (adendum_from - 1), tepat
+                    // di titik handover: rencana kontrak berakhir 100% dan plan
+                    // adendum berpangkal di progress real pada minggu itu.
+                    const adendumAreaPlugin = {
+                        id: 'adendumArea',
+                        beforeDraw(chart) {
+                            const from = chart.config.options.adendumFrom;
+                            if (from == null) return;
+                            const unit = chart.config.options.adendumUnit || 'Minggu';
+                            const idx = (chart.data.labels || []).indexOf(unit + ' ' + from);
+                            if (idx < 0) return;
+                            const { ctx: c2, chartArea, scales } = chart;
+                            const x = scales.x;
+                            const xStart = idx === 0
+                                ? chartArea.left
+                                : x.getPixelForValue(idx - 1);
+
+                            c2.save();
+                            c2.fillStyle = isDark() ? 'rgba(251,191,36,0.10)' : 'rgba(251,191,36,0.12)';
+                            c2.fillRect(xStart, chartArea.top, chartArea.right - xStart, chartArea.bottom - chartArea.top);
+                            c2.strokeStyle = isDark() ? 'rgba(251,191,36,0.55)' : 'rgba(217,119,6,0.55)';
+                            c2.lineWidth = 1.5;
+                            c2.setLineDash([5, 4]);
+                            c2.beginPath();
+                            c2.moveTo(xStart, chartArea.top);
+                            c2.lineTo(xStart, chartArea.bottom);
+                            c2.stroke();
+                            c2.setLineDash([]);
+                            c2.restore();
+                        },
+                    };
 
                     chartInstance = new Chart(ctx, {
                         type: 'line',
@@ -239,7 +279,10 @@ document.addEventListener('alpine:init', () => {
                             labels  : [...(this.chartData.labels || [])],
                             datasets: this.buildDatasets(c),
                         },
+                        plugins: [adendumAreaPlugin],
                         options: {
+                            adendumFrom       : this.chartData.adendum_from ?? null,
+                            adendumUnit       : this.chartData.unit_label ?? 'Minggu',
                             responsive        : true,
                             maintainAspectRatio: false,
                             interaction: { mode: 'index', intersect: false },
@@ -253,7 +296,7 @@ document.addEventListener('alpine:init', () => {
                                     borderWidth     : 1,
                                     padding         : 10,
                                     callbacks: {
-                                        label: (ctx) => ` ${ctx.dataset.label}: ${ctx.parsed.y !== null ? ctx.parsed.y.toFixed(2) + '%' : 'N/A'}`,
+                                        label: (ctx) => ` ${ctx.dataset.label}: ${ctx.parsed.y !== null ? ctx.parsed.y.toFixed(2).replace('.', ',') + '%' : 'N/A'}`,
                                     }
                                 }
                             },
@@ -288,6 +331,8 @@ document.addEventListener('alpine:init', () => {
                 const c = this.getColors();
                 chartInstance.data.labels   = [...(newChartData.labels || [])];
                 chartInstance.data.datasets = this.buildDatasets(c, newChartData);
+                chartInstance.options.adendumFrom = newChartData.adendum_from ?? null;
+                chartInstance.options.adendumUnit = newChartData.unit_label ?? 'Minggu';
                 chartInstance.update('none');
                 this.chartData = newChartData;
             },

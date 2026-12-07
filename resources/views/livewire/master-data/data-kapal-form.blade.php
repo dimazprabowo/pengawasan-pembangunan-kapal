@@ -29,7 +29,7 @@
     x-on:dk-clear-draft.window="localStorage.removeItem(draftKey)"
     x-init="
         (function () {
-            let props = ['owner_id', 'galangan_id', 'nama', 'deskripsi', 'nama_pekerjaan', 'nomor_kontrak_galangan', 'nomor_kontrak_pengawas', 'spesifikasi', 'status'];
+            let props = ['owner_id', 'galangan_id', 'proyek_folder_id', 'nama', 'deskripsi', 'nama_pekerjaan', 'nomor_kontrak_galangan', 'nomor_kontrak_pengawas', 'spesifikasi', 'status'];
             let staleBefore = {{ ($editMode && $dataKapal?->updated_at) ? $dataKapal->updated_at->getTimestamp() * 1000 : 0 }};
             let raw = localStorage.getItem(draftKey);
             if (raw && $wire.autoSave) {
@@ -66,7 +66,7 @@
     {{-- Header --}}
     <div class="mb-6">
         <div class="flex items-center gap-2">
-            <a href="{{ route('master-data.data-kapal') }}" wire:navigate
+            <a href="{{ route('master-data.data-kapal', $folderKey ? ['folder' => $folderKey] : []) }}" wire:navigate
                 x-data="{ loading: false }" x-on:click="loading = true"
                 x-bind:class="loading ? 'opacity-50 pointer-events-none' : ''"
                 class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors">
@@ -146,6 +146,19 @@
                         @error('status') <span class="text-red-500 text-xs mt-1 block">{{ $message }}</span> @enderror
                     </div>
 
+                    {{-- Galangan --}}
+                    <div>
+                        <x-input-label for="galangan_id" value="Galangan" />
+                        <x-searchable-select
+                            wire:model.live="galangan_id"
+                            :options="collect($galangans)->map(fn($g) => ['value' => $g->id, 'label' => $g->nama . ' (' . $g->kode . ')'])->toArray()"
+                            placeholder="Pilih Galangan"
+                            searchPlaceholder="Cari galangan..."
+                            :error="$errors->has('galangan_id')"
+                        />
+                        @error('galangan_id') <span class="text-red-500 text-xs mt-1 block">{{ $message }}</span> @enderror
+                    </div>
+
                     {{-- Owner --}}
                     <div>
                         <x-input-label for="owner_id" value="Owner" />
@@ -159,17 +172,19 @@
                         @error('owner_id') <span class="text-red-500 text-xs mt-1 block">{{ $message }}</span> @enderror
                     </div>
 
-                    {{-- Galangan --}}
+                    {{-- Folder --}}
                     <div>
-                        <x-input-label for="galangan_id" value="Galangan" />
+                        <x-input-label for="proyek_folder_id" value="Folder" :required="true" />
                         <x-searchable-select
-                            wire:model.live="galangan_id"
-                            :options="collect($galangans)->map(fn($g) => ['value' => $g->id, 'label' => $g->nama . ' (' . $g->kode . ')'])->toArray()"
-                            placeholder="Pilih Galangan"
-                            searchPlaceholder="Cari galangan..."
-                            :error="$errors->has('galangan_id')"
+                            wire:model.live="proyek_folder_id"
+                            :options="collect($folders)->map(fn($f) => ['value' => $f->id, 'label' => $f->name])->toArray()"
+                            placeholder="Pilih Folder"
+                            searchPlaceholder="Cari folder..."
+                            emptyText="Belum ada folder — buat dulu di halaman utama"
+                            :clearable="false"
+                            :error="$errors->has('proyek_folder_id')"
                         />
-                        @error('galangan_id') <span class="text-red-500 text-xs mt-1 block">{{ $message }}</span> @enderror
+                        @error('proyek_folder_id') <span class="text-red-500 text-xs mt-1 block">{{ $message }}</span> @enderror
                     </div>
 
                     {{-- Deskripsi --}}

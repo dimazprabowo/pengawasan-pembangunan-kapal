@@ -6,15 +6,13 @@ use App\Enums\NcStatus;
 use App\Jobs\GenerateLaporanMingguanJob;
 use App\Models\DataKapal;
 use App\Models\LaporanBulanan;
+use App\Models\LaporanExternal;
 use App\Models\LaporanMingguan;
+use App\Services\Concerns\BuildsWordTables;
 use Carbon\CarbonInterface;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
-use PhpOffice\PhpWord\Element\Table;
 use PhpOffice\PhpWord\Settings;
 use PhpOffice\PhpWord\SimpleType\Jc;
-use PhpOffice\PhpWord\SimpleType\JcTable;
-use PhpOffice\PhpWord\SimpleType\TblWidth;
 use PhpOffice\PhpWord\TemplateProcessor;
 
 /**
@@ -26,15 +24,9 @@ use PhpOffice\PhpWord\TemplateProcessor;
  */
 class LaporanBulananWordService
 {
+    use BuildsWordTables;
+
     private const TEMPLATE_PATH = 'templates/laporan-bulanan/template-laporan-bulanan.docx';
-
-    private const NAVY = '1F3864';
-
-    private const LIGHT = 'D9E2F3';
-
-    private const BORDER = '8EAADB';
-
-    private const CONTENT_WIDTH = 9026;
 
     public function __construct(
         private LaporanBulananService $bulananService,
@@ -77,7 +69,7 @@ class LaporanBulananWordService
         [$relativePath, $localPath] = $this->saveDocument($processor, $laporan);
         try {
             $attachment = app(WordAttachmentService::class);
-            $attachment->embedExternals($localPath, $laporan->laporanExternal->filter(fn ($e) => $e->hasFile())->values(), '4.1 DOKUMEN PENDUKUNG');
+            $attachment->embedExternals($localPath, LaporanExternal::sortedByKategori($laporan->laporanExternal->filter(fn ($e) => $e->hasFile())->values()), '4.1 DOKUMEN PENDUKUNG');
             $this->embedMingguanDocs($localPath, $this->resolveMingguanDocs($laporan));
             WordStyleService::hideCoverHeaderFooter($localPath);
             $attachment->normalizePageBreaks($localPath);
@@ -119,9 +111,13 @@ class LaporanBulananWordService
     {
         $dk = $laporan->dataKapal;
         $ref = $laporan->periode_selesai ?? $laporan->tanggal_laporan;
+        $bulan = ($dk && $laporan->bulan_ke)
+            ? $this->periodeService->getBulanPeriode($dk, (int) $laporan->bulan_ke)
+            : null;
 
         $processor->setValues([
-            'bulan_label' => $ref ? strtoupper($ref->translatedFormat('F Y')) : '-',
+            'bulan_label' => ($ref ? strtoupper($ref->translatedFormat('F Y')) : '-')
+                .(isset($bulan['adendum_nomor']) ? ' (ADENDUM '.$bulan['adendum_nomor'].')' : ''),
             'cutoff' => $this->tanggal($laporan->periode_selesai ?? $laporan->tanggal_laporan),
             'nama_pekerjaan' => $dk?->nama_pekerjaan ?: ($dk?->nama ?? '-'),
             'nama_kapal' => $dk?->nama ?? '-',
@@ -326,9 +322,7 @@ class LaporanBulananWordService
         $no = 0;
         foreach ($groups as $items) {
             // Baris judul lingkup pekerjaan (span semua kolom)
-            $t->addRow();
-            $t->addCell(9026, ['bgColor' => self::LIGHT, 'valign' => 'center', 'gridSpan' => 2])
-                ->addText(strtoupper($items->first()->lingkup?->nama ?? 'LAINNYA'), ['bold' => true, 'size' => 8, 'color' => self::NAVY]);
+            $this->groupTitleRow($t, 2, $items->first()->lingkup?->nama ?? 'LAINNYA');
 
             foreach ($items as $v) {
                 $no++;
@@ -362,14 +356,12 @@ class LaporanBulananWordService
         $no = 0;
         foreach ($groups as $items) {
             // Baris judul kategori (span semua kolom)
-            $t->addRow();
-            $t->addCell(9026, ['bgColor' => self::LIGHT, 'valign' => 'center', 'gridSpan' => 5])
-                ->addText(strtoupper($items->first()->category->label()), ['bold' => true, 'size' => 8, 'color' => self::NAVY]);
+            $this->groupTitleRow($t, 5, $items->first()->category->label());
 
             foreach ($items as $m) {
                 $no++;
                 $jumlah = $m->jumlah !== null
-                    ? rtrim(rtrim(number_format((float) $m->jumlah, 2, ',', '.'), '0'), ',').' '.($m->satuan ?? '')
+                    ? format_number_id((float) $m->jumlah, 2, true).' '.($m->satuan ?? '')
                     : '-';
                 $t->addRow();
                 $t->addCell(700, $this->bodyCell())->addText((string) $no, $this->smallFont(), $this->center());
@@ -603,23 +595,7 @@ class LaporanBulananWordService
     // ──────────────────────────────────────────────────────────────────
     private function fillExternal(TemplateProcessor $processor, LaporanBulanan $laporan): void
     {
-        $rows = $laporan->laporanExternal->filter(fn ($e) => $e->hasFile())->values();
-
-        if ($rows->isEmpty()) {
-            $processor->setValue('tabel_external', 'Tidak ada dokumen pendukung.');
-
-            return;
-        }
-
-        $t = $this->newTable();
-        $this->headerRow($t, [3600, 5426], ['Judul', 'Deskripsi']);
-        foreach ($rows as $e) {
-            $t->addRow();
-            $t->addCell(3600, $this->bodyCell())->addText($e->judul ?: '-', $this->smallFont());
-            $t->addCell(5426, $this->bodyCell())->addText($e->deskripsi ?: '-', $this->smallFont());
-        }
-
-        WordStyleService::setComplexBlock($processor, 'tabel_external', $t);
+        WordStyleService::externalList($processor, 'tabel_external', $laporan->laporanExternal->filter(fn ($e) => $e->hasFile())->values(), 'Tidak ada dokumen pendukung.');
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -740,70 +716,6 @@ class LaporanBulananWordService
         $zip->close();
     }
 
-    // ──────────────────────────────────────────────────────────────────
-    // TABLE HELPERS
-    // ──────────────────────────────────────────────────────────────────
-    private function newTable(bool $bordered = true): Table
-    {
-        $table = new Table([
-            'borderSize' => $bordered ? 4 : 0,
-            'borderColor' => self::BORDER,
-            'cellMarginLeft' => 80,
-            'cellMarginRight' => 80,
-            'cellMarginTop' => 40,
-            'cellMarginBottom' => 40,
-            'alignment' => JcTable::CENTER,
-            'layout' => 'fixed',
-            'unit' => TblWidth::TWIP,
-            'width' => self::CONTENT_WIDTH,
-        ]);
-
-        return $table;
-    }
-
-    /** @param  int[]  $widths  @param  string[]  $labels */
-    private function headerRow(Table $table, array $widths, array $labels): void
-    {
-        $table->addRow(null, ['tblHeader' => true]);
-        foreach ($widths as $i => $w) {
-            $table->addCell($w, ['bgColor' => self::NAVY, 'valign' => 'center'])
-                ->addText($labels[$i], $this->headFont(), $this->center());
-        }
-    }
-
-    private function headFont(): array
-    {
-        return ['bold' => true, 'color' => 'FFFFFF', 'size' => 9];
-    }
-
-    private function smallFont(): array
-    {
-        return ['size' => 9];
-    }
-
-    private function bodyCell(): array
-    {
-        return ['valign' => 'center'];
-    }
-
-    private function center(): array
-    {
-        return ['alignment' => Jc::CENTER];
-    }
-
-    /**
-     * Format "Label (n), Label (n)" dari grouping koleksi per label.
-     *
-     * @param  callable(mixed): string  $labelOf
-     */
-    private function countByLabel(Collection $items, callable $labelOf): string
-    {
-        return $items
-            ->groupBy(fn ($item) => $labelOf($item))
-            ->map(fn ($group, $label) => $label.' ('.$group->count().')')
-            ->implode(', ');
-    }
-
     /**
      * Realisasi & sisa hari pelaksanaan (inklusif s.d. cutoff, clamp jangka).
      *
@@ -812,18 +724,6 @@ class LaporanBulananWordService
     private function realisasiWaktu(?DataKapal $dk, ?CarbonInterface $selesai): array
     {
         return $dk?->progresWaktuPelaksanaan($selesai) ?? [0, 0];
-    }
-
-    private function pct(float $value, bool $signed = false): string
-    {
-        $formatted = number_format($value, 2, ',', '.').' %';
-
-        return $signed && $value > 0 ? '+'.$formatted : $formatted;
-    }
-
-    private function tanggal(?CarbonInterface $date, string $format = 'd F Y'): string
-    {
-        return $date ? $date->translatedFormat($format) : '-';
     }
 
     // ──────────────────────────────────────────────────────────────────

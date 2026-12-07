@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\LaporanExternal;
 use App\Models\LaporanHarian;
 use App\Models\LaporanLampiran;
 use PhpOffice\PhpWord\Element\Table;
@@ -115,7 +116,7 @@ class LaporanHarianWordService
         $values['no_laporan'] = (string) $laporan->id;
 
         // Weather - use '-' for empty values
-        $values['suhu'] = $laporan->suhu ? number_format((float) $laporan->suhu, 1).'°C' : '-';
+        $values['suhu'] = $laporan->suhu ? format_number_id((float) $laporan->suhu, 1).'°C' : '-';
         $values['cuaca_pagi'] = $laporan->cuacaPagi?->nama ?? '-';
         $values['kelembaban_pagi'] = $laporan->kelembabanPagi?->nama ?? '-';
         $values['cuaca_siang'] = $laporan->cuacaSiang?->nama ?? '-';
@@ -369,8 +370,7 @@ class LaporanHarianWordService
                 throw new \RuntimeException('Dokumen pendukung harian belum selesai diproses.');
             }
         }
-        WordStyleService::attachmentList($processor, 'tabel_external', ['Judul', 'Deskripsi'],
-            $externals->map(fn ($row) => [$row->judul, $row->deskripsi ?: '-'])->all(), 'Tidak ada dokumen pendukung.');
+        WordStyleService::externalList($processor, 'tabel_external', $externals, 'Tidak ada dokumen pendukung.');
         $groups = $this->laporanHarianService->aktivitasPerKategori($laporan)->map(function ($group) {
             $count = $group['aktivitas']->filter(fn ($row) => $row->lampiran?->isFileCompleted()
                 && $this->imageService->isImageFile($row->lampiran->file_path))->count();
@@ -453,7 +453,7 @@ class LaporanHarianWordService
             $this->ensureFooter($local, $laporan);
             $attachments = app(WordAttachmentService::class);
             $attachments->normalizePageBreaks($local);
-            $attachments->embedExternals($local, $laporan->laporanExternal, '1. DOKUMEN PENDUKUNG');
+            $attachments->embedExternals($local, LaporanExternal::sortedByKategori($laporan->laporanExternal), '1. DOKUMEN PENDUKUNG');
             $attachments->embedDivider($local, '${pemisah_dokumentasi}', '2. DOKUMENTASI');
             $attachments->normalizePageBreaks($local);
             $files->commitLocalFile($local, 'laporan/word/'.$filename);

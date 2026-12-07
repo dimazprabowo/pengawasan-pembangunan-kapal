@@ -78,7 +78,7 @@
                     <td>{{ $dataKapal->galangan->nama ?? '-' }}</td>
                     <td class="text-center">{{ $dataKapal->laporan_harian_count }}</td>
                     <td class="text-center">{{ $dataKapal->laporan_mingguan_count }}</td>
-                    <td class="text-center">{{ $dataKapal->progress_aktual !== null ? $dataKapal->progress_aktual . '%' : '-' }}</td>
+                    <td class="text-center">{{ $dataKapal->progress_aktual !== null ? format_number_id($dataKapal->progress_aktual, 1, true).'%' : '-' }}</td>
                     <td class="text-center">
                         {{ $dataKapal->laporan_harian_max_tanggal_laporan
                             ? \Carbon\Carbon::parse($dataKapal->laporan_harian_max_tanggal_laporan)->format('d/m/Y')

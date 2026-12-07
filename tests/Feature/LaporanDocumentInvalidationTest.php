@@ -144,6 +144,49 @@ class LaporanDocumentInvalidationTest extends TestCase
     }
 
     #[Test]
+    public function hapus_harian_melepas_pivot_mingguan_dan_lampirannya(): void
+    {
+        [$bulanan, $mingguan, $harian] = $this->rantai();
+
+        $aktivitas = $harian->aktivitas()->create(['aktivitas' => 'Uji pivot']);
+        $lampiran = $aktivitas->lampiran()->create([
+            'laporan_harian_id' => $harian->id,
+            'file_name' => 'foto.webp',
+            'file_status' => 'completed',
+        ]);
+        $mingguan->lampiran()->sync([$lampiran->id]);
+
+        app(LaporanHarianService::class)->delete($harian);
+
+        $this->assertSoftDeleted('laporan_harian', ['id' => $harian->id]);
+        $this->assertDatabaseMissing('laporan_mingguan_harian', ['laporan_harian_id' => $harian->id]);
+        $this->assertDatabaseMissing('laporan_mingguan_lampiran', ['laporan_lampiran_id' => $lampiran->id]);
+        $this->assertCount(0, $mingguan->fresh()->lampiran);
+        $this->assertDokumenKosong($mingguan);
+        $this->assertDokumenKosong($bulanan);
+    }
+
+    #[Test]
+    public function lampiran_mingguan_mengabaikan_lampiran_dari_harian_terhapus(): void
+    {
+        [, $mingguan, $harian] = $this->rantai();
+
+        $aktivitas = $harian->aktivitas()->create(['aktivitas' => 'Uji orphan']);
+        $lampiran = $aktivitas->lampiran()->create([
+            'laporan_harian_id' => $harian->id,
+            'file_name' => 'foto.webp',
+            'file_status' => 'completed',
+        ]);
+        $mingguan->lampiran()->sync([$lampiran->id]);
+
+        // Soft-delete langsung (tanpa service) = data yatim warisan bug lama
+        $harian->delete();
+
+        $this->assertDatabaseHas('laporan_mingguan_lampiran', ['laporan_lampiran_id' => $lampiran->id]);
+        $this->assertCount(0, $mingguan->fresh()->lampiran);
+    }
+
+    #[Test]
     public function reopen_nc_mengosongkan_mingguan_sejak_nc_dibuat_saja(): void
     {
         [, $mingguan, $harian] = $this->rantai();

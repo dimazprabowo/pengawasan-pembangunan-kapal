@@ -10,11 +10,15 @@ use App\Models\DataKapal;
 use App\Models\DrawingRegister;
 use App\Models\Galangan;
 use App\Models\Owner;
+use App\Models\ProyekFolder;
 use App\Services\DataKapalService;
+use App\Services\ProyekFolderService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 use Livewire\WithPagination;
@@ -69,9 +73,87 @@ class DataKapalManagement extends Component
 
     public $kurvaS_file;
 
+    /** Folder aktif — null berarti root (grid kartu folder). */
+    public ?int $folderId = null;
+
+    /** Folder aktif di query string sebagai ciphertext (persist saat refresh). */
+    #[Url(as: 'folder')]
+    public ?string $folderKey = null;
+
+    // State modal tambah/ubah folder
+    public $showFolderModal = false;
+
+    public ?int $editingFolderId = null;
+
+    public string $folderName = '';
+
+    // State modal hapus folder
+    public $showDeleteFolderModal = false;
+
+    public ?int $deletingFolderId = null;
+
+    public string $deletingFolderName = '';
+
+    // State modal pindah proyek ke folder (folder tujuan wajib)
+    public $showMoveModal = false;
+
+    public ?int $movingDataKapalId = null;
+
+    public string $movingDataKapalNama = '';
+
+    public string $moveFolderId = '';
+
+    // State modal duplikat proyek (clone)
+    public $showCloneModal = false;
+
+    public ?int $cloningDataKapalId = null;
+
+    public string $cloningDataKapalNama = '';
+
+    public string $cloneNama = '';
+
+    public string $cloneFolderId = '';
+
+    public bool $cloneKurvaS = false;
+
+    public int $cloningKurvaSCount = 0;
+
     public function mount()
     {
         $this->authorize('viewAny', DataKapal::class);
+        $this->folderId = $this->resolveFolderKey();
+        if ($this->folderKey && ! $this->folderId) {
+            $this->folderKey = null; // ciphertext invalid/folder sudah dihapus
+        }
+    }
+
+    /**
+     * Resolve folderId dari ciphertext pada query string.
+     * Tampered/expired -> null (fallback ke root).
+     */
+    private function resolveFolderKey(): ?int
+    {
+        if (! $this->folderKey) {
+            return null;
+        }
+
+        try {
+            $id = (int) Crypt::decryptString($this->folderKey);
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        return ProyekFolder::whereKey($id)->exists() ? $id : null;
+    }
+
+    /**
+     * Ada kriteria pencarian/filter aktif — di root, tabel proyek tetap
+     * ditampilkan sebagai hasil lintas folder.
+     */
+    protected function hasCriteria(): bool
+    {
+        return $this->search !== '' || $this->statusFilter !== ''
+            || $this->ownerFilter !== '' || $this->galanganFilter !== '';
     }
 
     public function updatingSearch()
@@ -109,7 +191,10 @@ class DataKapalManagement extends Component
     {
         $this->authorize('create', DataKapal::class);
 
-        return $this->redirect(route('master-data.data-kapal.create'), navigate: true);
+        // Di dalam folder: proyek baru otomatis masuk folder ini (prefill form).
+        $params = $this->folderKey ? ['folder' => $this->folderKey] : [];
+
+        return $this->redirect(route('master-data.data-kapal.create', $params), navigate: true);
     }
 
     public function edit($id)
@@ -126,6 +211,244 @@ class DataKapalManagement extends Component
         $this->authorize('viewAny', DrawingRegister::class);
 
         return $this->redirect(route('master-data.data-kapal.proyek', $dataKapal), navigate: true);
+    }
+
+    // -----------------------------------------------------------------
+    //  Folder Proyek
+    // -----------------------------------------------------------------
+
+    public function openFolder($id)
+    {
+        $folder = ProyekFolder::findOrFail($id);
+        $this->authorize('view', $folder);
+        $this->folderId = $folder->id;
+        $this->folderKey = $folder->getRouteKey();
+        $this->resetPage();
+    }
+
+    public function backToRoot()
+    {
+        $this->folderId = null;
+        $this->folderKey = null;
+        $this->resetPage();
+    }
+
+    public function createFolder()
+    {
+        $this->authorize('create', ProyekFolder::class);
+        $this->editingFolderId = null;
+        $this->folderName = '';
+        $this->resetValidation('folderName');
+        $this->showFolderModal = true;
+    }
+
+    public function editFolder($id)
+    {
+        $folder = ProyekFolder::findOrFail($id);
+        $this->authorize('update', $folder);
+        $this->editingFolderId = $folder->id;
+        $this->folderName = $folder->name;
+        $this->resetValidation('folderName');
+        $this->showFolderModal = true;
+    }
+
+    public function saveFolder(ProyekFolderService $service)
+    {
+        try {
+            $this->validate([
+                'folderName' => [
+                    'required', 'string', 'max:255',
+                    'unique:proyek_folders,name'.($this->editingFolderId ? ','.$this->editingFolderId : ''),
+                ],
+            ], [], ['folderName' => 'nama folder']);
+        } catch (ValidationException $e) {
+            $this->notifyValidationError($e);
+
+            throw $e;
+        }
+
+        try {
+            if ($this->editingFolderId) {
+                $folder = ProyekFolder::findOrFail($this->editingFolderId);
+                $this->authorize('update', $folder);
+                $service->update($folder, ['name' => $this->folderName]);
+                $this->notifySuccess('Folder berhasil diubah!');
+            } else {
+                $this->authorize('create', ProyekFolder::class);
+                $service->create(['name' => $this->folderName]);
+                $this->notifySuccess('Folder berhasil dibuat!');
+            }
+            $this->closeFolderModal();
+        } catch (AuthorizationException $e) {
+            $this->notifyError('Anda tidak memiliki izin untuk mengelola folder.');
+        } catch (\Exception $e) {
+            $this->notifyError('Terjadi kesalahan sistem. Silakan coba lagi.');
+        }
+    }
+
+    public function closeFolderModal()
+    {
+        $this->showFolderModal = false;
+        $this->editingFolderId = null;
+        $this->folderName = '';
+        $this->resetValidation('folderName');
+    }
+
+    public function confirmDeleteFolder($id)
+    {
+        $folder = ProyekFolder::findOrFail($id);
+        $this->authorize('delete', $folder);
+
+        // Folder berisi proyek tidak bisa dihapus — warning langsung,
+        // tidak perlu buka modal konfirmasi yang pasti gagal.
+        if ($folder->dataKapal()->exists()) {
+            $count = $folder->dataKapal()->count();
+            $this->notifyWarning("Folder {$folder->name} tidak dapat dihapus karena masih berisi {$count} proyek. Pindahkan proyek ke folder lain terlebih dahulu.");
+
+            return;
+        }
+
+        $this->deletingFolderId = $folder->id;
+        $this->deletingFolderName = $folder->name;
+        $this->showDeleteFolderModal = true;
+    }
+
+    public function deleteFolder(ProyekFolderService $service)
+    {
+        try {
+            $folder = ProyekFolder::findOrFail($this->deletingFolderId);
+            $this->authorize('delete', $folder);
+            $service->delete($folder);
+            $this->notifySuccess('Folder berhasil dihapus!');
+            $this->showDeleteFolderModal = false;
+        } catch (AuthorizationException $e) {
+            $this->notifyError('Anda tidak dapat menghapus folder ini.');
+        } catch (\RuntimeException $e) {
+            $this->notifyWarning($e->getMessage());
+            $this->showDeleteFolderModal = false;
+        } catch (\Exception $e) {
+            $this->notifyError('Terjadi kesalahan sistem. Silakan coba lagi.');
+        }
+    }
+
+    public function openMoveModal($id)
+    {
+        $dataKapal = DataKapal::findOrFail($id);
+        $this->authorize('update', $dataKapal);
+        $this->movingDataKapalId = $dataKapal->id;
+        $this->movingDataKapalNama = $dataKapal->nama;
+        $this->moveFolderId = (string) $dataKapal->proyek_folder_id;
+        $this->showMoveModal = true;
+    }
+
+    public function saveMove(ProyekFolderService $service)
+    {
+        try {
+            $this->validate([
+                'moveFolderId' => 'required|exists:proyek_folders,id',
+            ], [], ['moveFolderId' => 'folder tujuan']);
+        } catch (ValidationException $e) {
+            $this->notifyValidationError($e);
+
+            throw $e;
+        }
+
+        try {
+            $folder = ProyekFolder::findOrFail((int) $this->moveFolderId);
+
+            $dataKapal = DataKapal::findOrFail($this->movingDataKapalId);
+            $this->authorize('update', $dataKapal);
+
+            $service->moveProyek($dataKapal, $folder);
+            $this->showMoveModal = false;
+            $this->notifySuccess("Proyek {$dataKapal->nama} dipindahkan ke folder {$folder->name}.");
+        } catch (AuthorizationException $e) {
+            $this->notifyError('Anda tidak dapat memindahkan proyek ini.');
+        } catch (\Exception $e) {
+            $this->notifyError('Terjadi kesalahan sistem. Silakan coba lagi.');
+        }
+    }
+
+    public function closeMoveModal()
+    {
+        $this->showMoveModal = false;
+        $this->movingDataKapalId = null;
+        $this->movingDataKapalNama = '';
+        $this->moveFolderId = '';
+    }
+
+    // -----------------------------------------------------------------
+    //  Duplikat proyek (clone)
+    // -----------------------------------------------------------------
+
+    public function openCloneModal($id)
+    {
+        $dataKapal = DataKapal::findOrFail($id);
+        $this->authorize('create', DataKapal::class);
+        $this->cloningDataKapalId = $dataKapal->id;
+        $this->cloningDataKapalNama = $dataKapal->nama;
+        $this->cloneNama = $dataKapal->nama.' (Salinan)';
+        $this->cloneFolderId = (string) $dataKapal->proyek_folder_id;
+        $this->cloneKurvaS = false;
+        $this->cloningKurvaSCount = $dataKapal->kurvaSWorkGroups()->count();
+        $this->showCloneModal = true;
+    }
+
+    public function closeCloneModal()
+    {
+        $this->showCloneModal = false;
+        $this->cloningDataKapalId = null;
+        $this->cloningDataKapalNama = '';
+        $this->cloneNama = '';
+        $this->cloneFolderId = '';
+        $this->cloneKurvaS = false;
+        $this->cloningKurvaSCount = 0;
+    }
+
+    public function saveClone(DataKapalService $service)
+    {
+        try {
+            $this->validate([
+                'cloneNama' => 'required|string|max:255',
+                'cloneFolderId' => 'required|exists:proyek_folders,id',
+            ], [], [
+                'cloneNama' => 'nama kapal baru',
+                'cloneFolderId' => 'folder tujuan',
+            ]);
+        } catch (ValidationException $e) {
+            $this->notifyValidationError($e);
+
+            throw $e;
+        }
+
+        try {
+            $source = DataKapal::findOrFail($this->cloningDataKapalId);
+            $this->authorize('create', DataKapal::class);
+
+            $clone = $service->clone($source, [
+                'nama' => $this->cloneNama,
+                'proyek_folder_id' => (int) $this->cloneFolderId,
+                'with_kurva_s' => $this->cloneKurvaS,
+            ]);
+
+            $this->closeCloneModal();
+            $this->notifySuccess("Proyek {$source->nama} diduplikasi menjadi {$clone->nama} ({$clone->kode}).");
+        } catch (AuthorizationException $e) {
+            $this->notifyError('Anda tidak dapat menduplikasi proyek.');
+        } catch (\Exception $e) {
+            $this->notifyError('Terjadi kesalahan sistem. Silakan coba lagi.');
+        }
+    }
+
+    /**
+     * Opsi folder untuk modal pindah/duplikat proyek.
+     */
+    public function getFolderOptionsProperty(): array
+    {
+        return ProyekFolder::orderBy('name')->get()->map(fn ($f) => [
+            'value' => (string) $f->id,
+            'label' => $f->name,
+        ])->toArray();
     }
 
     public function confirmDelete($id)
@@ -174,7 +497,7 @@ class DataKapalManagement extends Component
         $this->authorize('exportExcel', DataKapal::class);
 
         return Excel::download(
-            new DataKapalExport($this->search, $this->statusFilter, $this->ownerFilter),
+            new DataKapalExport($this->search, $this->statusFilter, $this->ownerFilter, $this->folderId),
             'data-kapal-'.now()->format('Y-m-d-His').'.xlsx'
         );
     }
@@ -185,6 +508,7 @@ class DataKapalManagement extends Component
 
         $dataKapalList = DataKapal::with('owner')
             ->withCount('laporanHarian')
+            ->when($this->folderId !== null, fn ($q) => $q->where('proyek_folder_id', $this->folderId))
             ->when($this->search, function ($q) {
                 $q->where(function ($q) {
                     $q->where('nama', 'like', "%{$this->search}%")
@@ -423,21 +747,55 @@ class DataKapalManagement extends Component
         }
     }
 
-    public function render(DataKapalService $service)
+    public function render(DataKapalService $service, ProyekFolderService $folderService)
     {
-        return view('livewire.master-data.data-kapal-management', [
-            'dataKapalList' => $service->getFiltered(
+        // Folder aktif bisa saja sudah dihapus user lain — fallback ke root.
+        $currentFolder = $this->folderId ? ProyekFolder::find($this->folderId) : null;
+        if ($this->folderId && ! $currentFolder) {
+            $this->folderId = null;
+            $this->folderKey = null;
+        }
+
+        $hasCriteria = $this->hasCriteria();
+
+        // Grid folder hanya di root — folder tidak bertingkat (1 level).
+        $folders = collect();
+        if ($this->folderId === null) {
+            $match = $hasCriteria
+                ? fn ($q) => $service->applyFilters(
+                    $q,
+                    $this->search,
+                    $this->statusFilter,
+                    $this->ownerFilter ? (int) $this->ownerFilter : null,
+                    $this->galanganFilter ? (int) $this->galanganFilter : null
+                )
+                : null;
+            $folders = $folderService->getFolders(null, $match, $this->search);
+        }
+
+        // Tabel proyek hanya dirender di dalam folder, atau di root saat ada
+        // kriteria pencarian/filter (hasil global lintas folder).
+        $showTable = $this->folderId !== null || $hasCriteria;
+        $dataKapalList = $showTable
+            ? $service->getFiltered(
                 $this->search,
                 $this->statusFilter,
                 $this->ownerFilter ? (int) $this->ownerFilter : null,
                 $this->galanganFilter ? (int) $this->galanganFilter : null,
                 $this->perPage,
                 $this->sortField,
-                $this->sortDir
-            ),
+                $this->sortDir,
+                $this->folderId
+            )
+            : null;
+
+        return view('livewire.master-data.data-kapal-management', [
+            'dataKapalList' => $dataKapalList,
             'statuses' => DataKapalStatus::cases(),
             'owners' => Owner::active()->orderBy('name')->get(),
             'galangans' => Galangan::active()->orderBy('nama')->get(),
+            'folders' => $folders,
+            'currentFolder' => $currentFolder,
         ]);
     }
 }

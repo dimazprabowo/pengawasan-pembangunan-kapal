@@ -24,6 +24,7 @@ use App\Models\Pengujian;
 use App\Models\PengujianStatus;
 use App\Models\ProjectMaterial;
 use App\Models\ProjectVendor;
+use App\Models\ProyekFolder;
 use App\Models\Rapat;
 use App\Models\RapatJenis;
 use App\Models\SystemConfiguration;
@@ -48,6 +49,7 @@ use App\Policies\MaterialStatusPolicy;
 use App\Policies\NotificationPolicy;
 use App\Policies\OwnerPolicy;
 use App\Policies\PengujianStatusPolicy;
+use App\Policies\ProyekFolderPolicy;
 use App\Policies\RapatJenisPolicy;
 use App\Policies\RolePolicy;
 use App\Policies\SystemConfigurationPolicy;
@@ -102,6 +104,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(PengujianStatus::class, PengujianStatusPolicy::class);
         Gate::policy(Rapat::class, DataProyekPolicy::class);
         Gate::policy(RapatJenis::class, RapatJenisPolicy::class);
+        Gate::policy(ProyekFolder::class, ProyekFolderPolicy::class);
 
         // Dashboard policy — bound to a string key (no Eloquent model)
         Gate::define('viewStats', [DashboardPolicy::class, 'viewStats']);

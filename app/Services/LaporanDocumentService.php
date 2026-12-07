@@ -3,9 +3,11 @@
 namespace App\Services;
 
 use App\Jobs\ReleaseLaporanBulananPdfJob;
+use App\Jobs\ReleaseLaporanFinalPdfJob;
 use App\Jobs\ReleaseLaporanHarianPdfJob;
 use App\Jobs\ReleaseLaporanMingguanPdfJob;
 use App\Models\LaporanBulanan;
+use App\Models\LaporanFinal;
 use App\Models\LaporanHarian;
 use App\Models\LaporanMingguan;
 use Carbon\CarbonInterface;
@@ -45,7 +47,7 @@ class LaporanDocumentService
     /**
      * Kosongkan dokumen Word + PDF rilis satu laporan (tanpa berantai).
      */
-    public function clearDoc(LaporanHarian|LaporanMingguan|LaporanBulanan $laporan): void
+    public function clearDoc(LaporanHarian|LaporanMingguan|LaporanBulanan|LaporanFinal $laporan): void
     {
         $this->deleteDocFile($laporan->doc_path);
 
@@ -60,7 +62,9 @@ class LaporanDocumentService
         match (true) {
             $laporan instanceof LaporanHarian => ReleaseLaporanHarianPdfJob::clearPdf($laporan),
             $laporan instanceof LaporanMingguan => ReleaseLaporanMingguanPdfJob::clearPdf($laporan),
-            default => ReleaseLaporanBulananPdfJob::clearPdf($laporan),
+            $laporan instanceof LaporanBulanan => ReleaseLaporanBulananPdfJob::clearPdf($laporan),
+            $laporan instanceof LaporanFinal => ReleaseLaporanFinalPdfJob::clearPdf($laporan),
+            default => null,
         };
     }
 
@@ -111,7 +115,7 @@ class LaporanDocumentService
      */
     private function bulananOf(LaporanMingguan $mingguan): Collection
     {
-        $bulan = collect($this->periode->getBulanList($mingguan->dataKapal))
+        $bulan = collect($this->periode->getGlobalBulanList($mingguan->dataKapal))
             ->first(fn (array $b) => $mingguan->minggu_ke >= $b['minggu_dari'] && $mingguan->minggu_ke <= $b['minggu_sampai']);
 
         return $bulan

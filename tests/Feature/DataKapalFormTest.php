@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Livewire\MasterData\DataKapalForm;
 use App\Models\DataKapal;
+use App\Models\ProyekFolder;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -68,18 +69,22 @@ class DataKapalFormTest extends TestCase
 
     public function test_form_create_menyimpan_kapal_baru(): void
     {
+        $folder = ProyekFolder::firstOrFail();
+
         Livewire::actingAs($this->admin())
             ->test(DataKapalForm::class)
             ->set('nama', 'KMP Uji Baru')
             ->set('deskripsi', 'Kapal uji coba')
             ->set('status', 'active')
+            ->set('proyek_folder_id', $folder->id)
             ->call('save')
             ->assertHasNoErrors()
-            ->assertRedirect(route('master-data.data-kapal'));
+            ->assertRedirect(route('master-data.data-kapal', ['folder' => $folder->getRouteKey()]));
 
         $this->assertDatabaseHas('data_kapal', [
             'nama' => 'KMP Uji Baru',
             'status' => 'active',
+            'proyek_folder_id' => $folder->id,
         ]);
     }
 
@@ -89,6 +94,7 @@ class DataKapalFormTest extends TestCase
             ->test(DataKapalForm::class)
             ->set('nama', 'KMP Kode Uji')
             ->set('status', 'active')
+            ->set('proyek_folder_id', ProyekFolder::firstOrFail()->id)
             ->call('save')
             ->assertHasNoErrors();
 
@@ -117,7 +123,7 @@ class DataKapalFormTest extends TestCase
             ->set('nama', 'Nama Diubah')
             ->call('save')
             ->assertHasNoErrors()
-            ->assertRedirect(route('master-data.data-kapal'));
+            ->assertRedirect(route('master-data.data-kapal', ['folder' => $dataKapal->proyekFolder->getRouteKey()]));
 
         $this->assertDatabaseHas('data_kapal', [
             'id' => $dataKapal->id,
@@ -130,8 +136,29 @@ class DataKapalFormTest extends TestCase
         Livewire::actingAs($this->admin())
             ->test(DataKapalForm::class)
             ->set('nama', '')
+            ->set('proyek_folder_id', ProyekFolder::firstOrFail()->id)
             ->call('save')
             ->assertHasErrors(['nama']);
+    }
+
+    public function test_form_folder_wajib(): void
+    {
+        Livewire::actingAs($this->admin())
+            ->test(DataKapalForm::class)
+            ->set('nama', 'KMP Tanpa Folder')
+            ->call('save')
+            ->assertHasErrors(['proyek_folder_id']);
+    }
+
+    public function test_create_prefill_folder_dari_query(): void
+    {
+        $folder = ProyekFolder::firstOrFail();
+
+        Livewire::actingAs($this->admin())
+            ->withQueryParams(['folder' => $folder->getRouteKey()])
+            ->test(DataKapalForm::class)
+            ->assertSet('proyek_folder_id', $folder->id)
+            ->assertSet('folderKey', $folder->getRouteKey());
     }
 
     public function test_form_menyimpan_spesifikasi_dinamis(): void
@@ -141,6 +168,7 @@ class DataKapalFormTest extends TestCase
         Livewire::actingAs($this->admin())
             ->test(DataKapalForm::class)
             ->set('nama', 'KMP Spek Uji')
+            ->set('proyek_folder_id', ProyekFolder::firstOrFail()->id)
             ->call('addSpesifikasi')
             ->call('addSpesifikasi')
             ->call('addSpesifikasi')
@@ -151,7 +179,7 @@ class DataKapalFormTest extends TestCase
             // baris ke-3 dibiarkan kosong total -> otomatis dibuang saat save
             ->call('save')
             ->assertHasNoErrors()
-            ->assertRedirect(route('master-data.data-kapal'));
+            ->assertRedirect(route('master-data.data-kapal', ['folder' => ProyekFolder::firstOrFail()->getRouteKey()]));
 
         $saved = DataKapal::where('nama', 'KMP Spek Uji')->firstOrFail();
         $this->assertSame(
@@ -169,6 +197,7 @@ class DataKapalFormTest extends TestCase
         Livewire::actingAs($this->admin())
             ->test(DataKapalForm::class)
             ->set('nama', 'KMP Spek Duplikat')
+            ->set('proyek_folder_id', ProyekFolder::firstOrFail()->id)
             ->call('addSpesifikasi')
             ->call('addSpesifikasi')
             ->set('spesifikasi.0.item', 'Material')

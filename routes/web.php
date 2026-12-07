@@ -6,6 +6,7 @@ use App\Livewire\LaporanBulanan\LaporanBulananCreate;
 use App\Livewire\LaporanBulanan\LaporanBulananEdit;
 use App\Livewire\LaporanBulanan\LaporanBulananIndex;
 use App\Livewire\LaporanBulanan\LaporanBulananShow;
+use App\Livewire\LaporanFinal\LaporanFinalIndex;
 use App\Livewire\LaporanHarian\LaporanHarianCreate;
 use App\Livewire\LaporanHarian\LaporanHarianEdit;
 use App\Livewire\LaporanHarian\LaporanHarianIndex;
@@ -19,6 +20,7 @@ use App\Livewire\MasterData\DataProyekManagement;
 use App\Livewire\Pages\Dashboard;
 use App\Livewire\Settings\CctvProjectIndex;
 use App\Livewire\Settings\CctvSettings;
+use App\Models\KurvaSAdendumFile;
 use App\Models\LaporanLampiran;
 use App\Models\LaporanNcForm;
 use App\Models\LaporanNcFoto;
@@ -140,6 +142,10 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
                 ->middleware('can:laporan_update')
                 ->name('edit');
         });
+
+        // Laporan Final = satu dokumen per folder proyek — route per kapal
+        // namun semua kapal dalam folder menunjuk record yang sama.
+        Route::get('/final', LaporanFinalIndex::class)->name('laporan-final.index');
     });
 
     // File lampiran/NC di-serve via route (bukan base64 di payload Livewire):
@@ -218,6 +224,21 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
             'Cache-Control' => 'private, max-age=86400, immutable',
         ]);
     })->middleware('can:proyek_data_view')->name('pengujian-file.file');
+
+    // File lampiran adendum Kurva-S (pola yang sama: izin + scope data kapal, ID terenkripsi)
+    Route::get('/kurva-s-adendum-file/{file}/file', function (KurvaSAdendumFile $file) {
+        $dataKapal = $file->loadMissing('adendum.dataKapal')->adendum?->dataKapal;
+
+        abort_unless($dataKapal && auth()->user()->canAccessDataKapal($dataKapal), 403);
+        abort_unless(
+            $file->isFileCompleted() && $file->file_path && Storage::disk()->exists($file->file_path),
+            404
+        );
+
+        return Storage::disk()->response($file->file_path, $file->file_name, [
+            'Cache-Control' => 'private, max-age=86400, immutable',
+        ]);
+    })->middleware('can:manage_kurva_s')->name('kurva-s-adendum-file.file');
 
     // Settings Routes - each route checks its own permission
     Route::prefix('settings')->name('settings.')->group(function () {

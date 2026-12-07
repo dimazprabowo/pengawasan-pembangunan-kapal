@@ -26,6 +26,8 @@ class DatabaseSeeder extends Seeder
             CctvSeeder::class,
             LaporanHarianSeeder::class,
             LaporanMingguanSeeder::class,
+            KurvaSAdendumSeeder::class,
+            LaporanAdendumSeeder::class,
             LaporanBulananSeeder::class,
             LaporanNcSeeder::class,
         ]);

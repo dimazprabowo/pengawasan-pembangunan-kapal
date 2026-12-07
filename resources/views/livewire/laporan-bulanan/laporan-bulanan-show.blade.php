@@ -71,7 +71,12 @@
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">Judul</label>
-                    <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ $laporan->judul }}</p>
+                    <p class="text-sm font-semibold text-gray-900 dark:text-white">
+                        {{ $laporan->judul }}
+                        @if($bulanAdendumNomor)
+                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-center text-xs font-medium bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400">Adendum {{ $bulanAdendumNomor }}</span>
+                        @endif
+                    </p>
                 </div>
             </div>
 
@@ -416,7 +421,7 @@
                     <div class="flex-1 min-w-0">
                         <p class="text-sm font-medium text-emerald-800 dark:text-emerald-300 truncate">{{ $laporan->pengesahan_name }}</p>
                         <p class="text-xs text-emerald-600 dark:text-emerald-400">
-                            {{ $laporan->pengesahan_size ? number_format($laporan->pengesahan_size / 1024, 0).' KB' : '' }}
+                            {{ $laporan->pengesahan_size ? format_number_id($laporan->pengesahan_size / 1024, 0).' KB' : '' }}
                             @if($laporan->pengesahan_processed_at) · Diupload {{ $laporan->pengesahan_processed_at->translatedFormat('d M Y, H:i') }} @endif
                             · Dipakai sebagai halaman pengesahan pada PDF rilis
                         </p>
@@ -462,7 +467,7 @@
                                 <span wire:loading wire:target="pengesahanFile" class="block text-xs text-blue-600 dark:text-blue-400">Mengunggah file...</span>
                             @else
                                 <span wire:loading.remove wire:target="pengesahanFile" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Seret &amp; letakkan PDF di sini, atau <span class="text-blue-600 dark:text-blue-400">pilih file</span></span>
-                                <span wire:loading.remove wire:target="pengesahanFile" class="block text-xs text-gray-400 dark:text-gray-500">Hanya PDF · maks {{ number_format(get_max_upload_size() / 1024, 0) }} MB</span>
+                                <span wire:loading.remove wire:target="pengesahanFile" class="block text-xs text-gray-400 dark:text-gray-500">Hanya PDF · maks {{ format_number_id(get_max_upload_size() / 1024, 0) }} MB</span>
                                 <span wire:loading wire:target="pengesahanFile" class="block text-sm text-blue-600 dark:text-blue-400">Mengunggah file...</span>
                             @endif
                         </span>
@@ -520,7 +525,7 @@
                             </div>
                             @if($mingguan->total_progress !== null)
                                 <span class="inline-flex items-center px-2 py-0.5 rounded text-center text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400 whitespace-nowrap">
-                                    +{{ number_format((float) $mingguan->total_progress, 2) }}%
+                                    +{{ format_number_id((float) $mingguan->total_progress, 2) }}%
                                 </span>
                             @endif
                         </div>

@@ -38,8 +38,8 @@
                             </td>
                             <td class="px-4 py-3 min-w-44">
                                 <div class="flex justify-between text-[11px] text-gray-500 dark:text-gray-400 mb-1">
-                                    <span>Aktual <strong class="text-gray-800 dark:text-gray-100">{{ $kapal->progress_aktual !== null ? number_format($kapal->progress_aktual, 1).'%' : '—' }}</strong></span>
-                                    <span>Rencana {{ $kapal->progress_rencana !== null ? number_format($kapal->progress_rencana, 1).'%' : '—' }}</span>
+                                    <span>Aktual <strong class="text-gray-800 dark:text-gray-100">{{ $kapal->progress_aktual !== null ? format_number_id($kapal->progress_aktual, 1).'%' : '—' }}</strong></span>
+                                    <span>Rencana {{ $kapal->progress_rencana !== null ? format_number_id($kapal->progress_rencana, 1).'%' : '—' }}</span>
                                 </div>
                                 <div class="relative h-2 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden">
                                     <div class="h-full rounded-full {{ $kapal->progress_status->barClass() }}" style="width: {{ min(100, max(0, $kapal->progress_aktual ?? 0)) }}%"></div>
@@ -50,7 +50,7 @@
                             </td>
                             <td class="px-4 py-3 text-right text-sm font-semibold whitespace-nowrap
                                 {{ $kapal->progress_deviasi === null ? 'text-gray-400 dark:text-gray-500' : ($kapal->progress_deviasi >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400') }}">
-                                {{ $kapal->progress_deviasi === null ? '—' : ($kapal->progress_deviasi >= 0 ? '+' : '').number_format($kapal->progress_deviasi, 2).'%' }}
+                                {{ $kapal->progress_deviasi === null ? '—' : ($kapal->progress_deviasi >= 0 ? '+' : '').format_number_id($kapal->progress_deviasi, 2).'%' }}
                             </td>
                             <td class="px-4 py-3 text-center">
                                 <span class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap {{ $kapal->progress_status->badgeClass() }}">{{ $kapal->progress_status->label() }}</span>

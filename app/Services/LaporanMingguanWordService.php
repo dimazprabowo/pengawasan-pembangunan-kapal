@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Jobs\GenerateLaporanHarianJob;
 use App\Models\DataKapal;
+use App\Models\LaporanExternal;
 use App\Models\LaporanHarian;
 use App\Models\LaporanLampiran;
 use App\Models\LaporanMingguan;
@@ -106,7 +107,7 @@ class LaporanMingguanWordService
             $this->embedHarianDocs($localPath, $this->resolveHarianDocs($laporan));
             $attachmentService->embedExternals(
                 $localPath,
-                $laporan->laporanExternal,
+                LaporanExternal::sortedByKategori($laporan->laporanExternal),
                 '1. DOKUMEN PENDUKUNG',
             );
             WordStyleService::hideCoverHeaderFooter($localPath);
@@ -389,9 +390,7 @@ class LaporanMingguanWordService
     // ──────────────────────────────────────────────────────────────────
     private function fillExternal(TemplateProcessor $processor, LaporanMingguan $laporan): void
     {
-        WordStyleService::attachmentList($processor, 'tabel_external', ['Judul', 'Deskripsi'],
-            $laporan->laporanExternal->map(fn ($row) => [$row->judul ?: '-', $row->deskripsi ?: '-'])->all(),
-            'Tidak ada dokumen pendukung.');
+        WordStyleService::externalList($processor, 'tabel_external', $laporan->laporanExternal, 'Tidak ada dokumen pendukung.');
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -656,7 +655,7 @@ class LaporanMingguanWordService
     // ──────────────────────────────────────────────────────────────────
     private function pct(float $value, bool $signed = false): string
     {
-        $formatted = number_format(round($value, 2), 2, ',', '.');
+        $formatted = format_number_id(round($value, 2), 2);
 
         return $signed && $value > 0 ? '+'.$formatted : $formatted;
     }

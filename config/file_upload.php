@@ -40,6 +40,10 @@ return [
             'max_size' => 20480,
             'mimes' => ['pdf', 'jpg', 'jpeg', 'png', 'webp'],
         ],
+        'kurva_s_adendum_file' => [
+            'max_size' => 20480,
+            'mimes' => ['pdf', 'jpg', 'jpeg', 'png', 'webp'],
+        ],
         'foto_kapal' => [
             'max_size' => 5120, // 5 MB (file asli; dikompres client-side ke WebP <=1600px, hasil < 2 MB)
             'mimes' => ['jpg', 'jpeg', 'png', 'webp'],

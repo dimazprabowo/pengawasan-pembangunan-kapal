@@ -158,7 +158,7 @@ class LaporanHarianCreate extends Component
         // tanggal selesai pelaksanaan). Tanggal terpakai = di DB maupun tab lain.
         $taken = $this->takenTanggalLaporan();
         $today = now()->startOfDay();
-        $selesaiPelaksanaan = $this->dataKapal->tanggal_selesai_pelaksanaan?->copy()->startOfDay();
+        $selesaiPelaksanaan = $this->dataKapal->tanggal_selesai_efektif?->copy()->startOfDay();
         $maxTanggal = $selesaiPelaksanaan && $selesaiPelaksanaan->lt($today) ? $selesaiPelaksanaan : $today;
 
         $mulai = $this->dataKapal->tanggal_mulai_pelaksanaan?->copy()->startOfDay()
@@ -599,7 +599,7 @@ class LaporanHarianCreate extends Component
                     }
                 },
                 function ($attribute, $value, $fail) {
-                    $selesaiPelaksanaan = $this->dataKapal->tanggal_selesai_pelaksanaan;
+                    $selesaiPelaksanaan = $this->dataKapal->tanggal_selesai_efektif;
                     if ($value && $selesaiPelaksanaan && Carbon::parse($value)->gt($selesaiPelaksanaan)) {
                         $fail('Tanggal laporan tidak boleh melebihi tanggal selesai pelaksanaan ('.$selesaiPelaksanaan->translatedFormat('d M Y').').');
                     }
@@ -772,6 +772,9 @@ class LaporanHarianCreate extends Component
             }
 
             $this->notifySuccess($message);
+
+            // Beri tahu Alpine untuk menghapus draft lokal setelah berhasil disimpan
+            $this->dispatch('lh-clear-draft');
 
             if (count($createdLaporans) === 1) {
                 $this->redirect(route('laporan-harian.show', [$this->dataKapal, $createdLaporans[0]]), navigate: true);

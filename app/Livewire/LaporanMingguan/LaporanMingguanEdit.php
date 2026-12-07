@@ -2,6 +2,7 @@
 
 namespace App\Livewire\LaporanMingguan;
 
+use App\Enums\LaporanExternalKategori;
 use App\Jobs\ProcessLaporanExternal;
 use App\Livewire\Traits\HasDataKapalFilter;
 use App\Livewire\Traits\HasNotification;
@@ -20,6 +21,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -120,8 +122,13 @@ class LaporanMingguanEdit extends Component
         $this->laporanExternal = $laporanMingguan->laporanExternal->map(function ($item) {
             return [
                 'id' => $item->id,
+                'kategori' => $item->kategori?->value,
                 'judul' => $item->judul,
                 'deskripsi' => $item->deskripsi,
+                'tanggal_terbit' => $item->tanggal_terbit?->format('Y-m-d'),
+                'tanggal_kadaluarsa' => $item->tanggal_kadaluarsa?->format('Y-m-d'),
+                'tempat' => $item->tempat,
+                'nomor_dokumen' => $item->nomor_dokumen,
                 'file' => null,
                 'existing_file_path' => $item->file_path,
                 'existing_file_name' => $item->file_name,
@@ -284,8 +291,14 @@ class LaporanMingguanEdit extends Component
             'minggu_ke' => 'required|integer|min:1|max:'.$maxMinggu,
             'progressPerGroup' => 'array',
             'progressPerGroup.*' => 'nullable|numeric|min:0|max:100',
+            'laporanExternal.*' => [LaporanExternal::sertifikatValidationRule()],
+            'laporanExternal.*.kategori' => ['required', Rule::enum(LaporanExternalKategori::class)],
             'laporanExternal.*.judul' => 'required|string|max:255',
             'laporanExternal.*.deskripsi' => 'nullable|string|max:1000',
+            'laporanExternal.*.tanggal_terbit' => 'nullable|date',
+            'laporanExternal.*.tanggal_kadaluarsa' => 'nullable|date',
+            'laporanExternal.*.tempat' => 'nullable|string|max:150',
+            'laporanExternal.*.nomor_dokumen' => 'nullable|string|max:150',
             'laporanExternal.*.file' => file_upload_validation_rule('laporan_external'),
         ];
     }
@@ -300,8 +313,13 @@ class LaporanMingguanEdit extends Component
             'ringkasan' => 'ringkasan',
             'laporan_harian_ids' => 'laporan harian',
             'minggu_ke' => 'minggu ke',
+            'laporanExternal.*.kategori' => 'kategori dokumen pendukung',
             'laporanExternal.*.judul' => 'judul dokumen pendukung',
             'laporanExternal.*.deskripsi' => 'deskripsi dokumen pendukung',
+            'laporanExternal.*.tanggal_terbit' => 'tanggal terbit',
+            'laporanExternal.*.tanggal_kadaluarsa' => 'tanggal kadaluarsa',
+            'laporanExternal.*.tempat' => 'tempat/kota',
+            'laporanExternal.*.nomor_dokumen' => 'nomor sertifikat/dokumen',
             'laporanExternal.*.file' => 'file dokumen pendukung',
         ];
     }
@@ -330,7 +348,7 @@ class LaporanMingguanEdit extends Component
                 'id' => $item->id,
                 'laporan_harian_id' => $item->laporan_harian_id,
                 'file_name' => $item->file_name,
-                'file_size_formatted' => number_format($item->file_size / 1024, 1).' KB',
+                'file_size_formatted' => format_number_id($item->file_size / 1024, 1).' KB',
                 'keterangan' => $item->keterangan,
                 'extension' => $extension,
                 'is_image' => $isImage,
@@ -432,8 +450,13 @@ class LaporanMingguanEdit extends Component
     {
         $this->laporanExternal[] = [
             'id' => 'temp_'.uniqid(),
+            'kategori' => null,
             'judul' => '',
             'deskripsi' => '',
+            'tanggal_terbit' => null,
+            'tanggal_kadaluarsa' => null,
+            'tempat' => '',
+            'nomor_dokumen' => '',
             'file' => null,
         ];
     }
@@ -504,8 +527,13 @@ class LaporanMingguanEdit extends Component
         $existingItems = $this->laporan->laporanExternal->map(function ($item) {
             return [
                 'id' => $item->id,
+                'kategori' => $item->kategori?->value,
                 'judul' => $item->judul,
                 'deskripsi' => $item->deskripsi,
+                'tanggal_terbit' => $item->tanggal_terbit?->format('Y-m-d'),
+                'tanggal_kadaluarsa' => $item->tanggal_kadaluarsa?->format('Y-m-d'),
+                'tempat' => $item->tempat,
+                'nomor_dokumen' => $item->nomor_dokumen,
                 'file' => null,
                 'existing_file_path' => $item->file_path,
                 'existing_file_name' => $item->file_name,
@@ -638,6 +666,9 @@ class LaporanMingguanEdit extends Component
 
             $this->notifySuccess('Laporan mingguan berhasil diupdate!');
 
+            // Beri tahu Alpine untuk menghapus draft lokal setelah berhasil disimpan
+            $this->dispatch('lm-clear-draft');
+
             $this->redirect(route('laporan-mingguan.show', [$this->dataKapal, $this->laporan]), navigate: true);
         } catch (AuthorizationException $e) {
             $this->notifyError('Anda tidak memiliki izin untuk mengupdate laporan ini.');
@@ -685,8 +716,10 @@ class LaporanMingguanEdit extends Component
                 ]);
             }
 
+            $laporanExternal->kategori = $external['kategori'] ?? 'lainnya';
             $laporanExternal->judul = $external['judul'];
             $laporanExternal->deskripsi = $external['deskripsi'] ?? null;
+            $laporanExternal->fill(LaporanExternal::sertifikatAttributes($external));
 
             if ($external['file']) {
                 $this->handleExternalFileUpload($laporanExternal, $external['file']);
@@ -821,7 +854,10 @@ class LaporanMingguanEdit extends Component
                 $workGroups = KurvaSWorkGroup::where('data_kapal_id', $dataKapal->id)
                     ->orderBy('sort_order')
                     ->get();
-                $fullHistory = app(KurvaSService::class)->addCumulativeTotalsToHistory($fullHistory, $workGroups);
+                $fullHistory = app(KurvaSService::class)->addCumulativeTotalsToHistory(
+                    $fullHistory, $workGroups,
+                    app(KontrakPeriodeService::class)->getAdendumMingguDari($dataKapal)
+                );
             }
         }
 

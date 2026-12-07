@@ -129,7 +129,7 @@ class LaporanNcWordService
     private function fillLampiran(TemplateProcessor $processor, Collection $ncs): void
     {
         $withFoto = $ncs->flatMap(fn (LaporanNc $nc) => $nc->foto
-            ->filter(fn ($file) => $file->isFileCompleted() && $file->isImage())
+            ->filter(fn ($file) => $file->isFileCompleted() && ($file->isImage() || $file->isPdf()))
             ->map(fn ($file) => ['nc' => $nc, 'file' => $file]))->values();
 
         try {
@@ -144,9 +144,14 @@ class LaporanNcWordService
 
             foreach ($withFoto as $i => $entry) {
                 $n = $i + 1;
+                $file = $entry['file'];
                 $processor->setValue("foto_no#{$n}", (string) $n);
-                $processor->setValue("foto_keterangan#{$n}", $entry['nc']->nomor.' — '.$entry['file']->kategori->label().' — '.$entry['nc']->kendala);
-                $this->setFoto($processor, "foto_gambar#{$n}", $entry['file']);
+                $processor->setValue("foto_keterangan#{$n}", $entry['nc']->nomor.' — '.$file->kategori->label().' — '.$entry['nc']->kendala);
+                if ($file->isImage()) {
+                    $this->setFoto($processor, "foto_gambar#{$n}", $file);
+                } else {
+                    $processor->setValue("foto_gambar#{$n}", $file->file_name ?? '-');
+                }
             }
         } catch (\Exception $e) {
             Log::warning('LaporanNcWordService: skip lampiran (template tanpa blok ${blok_lampiran}?)', ['error' => $e->getMessage()]);

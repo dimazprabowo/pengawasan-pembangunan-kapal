@@ -36,6 +36,7 @@
                     if (Array.isArray(d.items) && d.items.length) { $wire.set('items', d.items); dirty = true; }
                     if (d.lampiran) { $wire.set('lampiran', d.lampiran); dirty = true; }
                     if (d.ncFoto) { $wire.set('ncFoto', d.ncFoto); dirty = true; }
+                    if (d.laporanExternal) { $wire.set('laporanExternal', d.laporanExternal); dirty = true; }
                 } catch (e) {}
             }
             let t;
@@ -56,7 +57,12 @@
                             Object.keys(row || {}).forEach(function (k) { out[k] = { file: null, cropData: null, is_cropped: false }; });
                             return out;
                         });
-                        localStorage.setItem(draftKey, JSON.stringify({ ts: Date.now(), items: $wire.get('items'), lampiran: lampiranClean, ncFoto: ncFotoClean }));
+                        let externalClean = {};
+                        let ext = $wire.get('laporanExternal') || {};
+                        Object.keys(ext).forEach(function (d) {
+                            externalClean[d] = (ext[d] || []).map(function (r) { let c = Object.assign({}, r); c.file = null; return c; });
+                        });
+                        localStorage.setItem(draftKey, JSON.stringify({ ts: Date.now(), items: $wire.get('items'), lampiran: lampiranClean, ncFoto: ncFotoClean, laporanExternal: externalClean }));
                         draftSavedAt = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
                         draftState = 'saved';
                     } catch (e) { draftState = 'idle'; }
@@ -65,6 +71,7 @@
             $wire.$watch('items', save);
             $wire.$watch('lampiran', save);
             $wire.$watch('ncFoto', save);
+            $wire.$watch('laporanExternal', save);
             $wire.$watch('autoSave', function (v) { if (! v) { localStorage.removeItem(draftKey); draftState = 'idle'; } });
         })();
     ">
@@ -117,7 +124,7 @@
         </div>
     </div>
 
-    <form wire:submit="save" x-on:submit="localStorage.removeItem(draftKey)">
+    <form wire:submit="save">
         {{-- Tabs + Panels (switch murni Alpine; panel tetap di DOM agar wire:model tidak stale) --}}
         <div x-data="{ activeTab: $wire.entangle('activeTab').live }"
              x-init="
