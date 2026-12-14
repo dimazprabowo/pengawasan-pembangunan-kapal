@@ -10,15 +10,23 @@ class NotificationBell extends Component
 {
     public int $unreadCount = 0;
 
+    public ?int $loadingNotifId = null;
+
     public function mount(): void
     {
         $this->loadUnreadCount();
     }
 
-    public function handleNewNotification(): void
+    public function handleNewNotification(array $payload = []): void
     {
         $this->loadUnreadCount();
         $this->dispatch('notification-received');
+
+        // Tampilkan toast real-time di halaman mana pun — bell ada di
+        // layout utama sehingga event broadcast selalu tertangkap.
+        // Tipe Notification (info/success/warning/danger) → tipe toast (info/success/warning/error)
+        $type = ['success' => 'success', 'danger' => 'error', 'warning' => 'warning'][$payload['type'] ?? ''] ?? 'info';
+        $this->dispatch('notify', type: $type, message: $payload['message'] ?? '', title: $payload['title'] ?? null);
     }
 
     public function loadUnreadCount(): void
@@ -38,6 +46,8 @@ class NotificationBell extends Component
 
     public function markAsRead(int $notificationId): void
     {
+        $this->loadingNotifId = $notificationId;
+
         $notification = Notification::where('id', $notificationId)
             ->where('user_id', Auth::id())
             ->first();
@@ -46,7 +56,15 @@ class NotificationBell extends Component
             $notification->markAsRead();
             $this->loadUnreadCount();
             $this->dispatch('notifications-read');
+
+            if ($notification->action_url) {
+                $this->redirect($notification->action_url, navigate: true);
+
+                return;
+            }
         }
+
+        $this->loadingNotifId = null;
     }
 
     public function getListeners(): array

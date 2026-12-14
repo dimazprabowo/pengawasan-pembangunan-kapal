@@ -7,6 +7,12 @@ import 'flatpickr/dist/flatpickr.min.css';
 
 window.flatpickr = flatpickr;
 
+// SimpleWebAuthn browser helpers — dipakai tombol login passkey dan alur
+// registrasi passkey (partial blade spatie/laravel-passkeys memanggil global ini).
+import { startRegistration, startAuthentication } from '@simplewebauthn/browser';
+window.startRegistration = startRegistration;
+window.startAuthentication = startAuthentication;
+
 /**
  * Kompres gambar client-side (downscale sisi terpanjang ke maks 1600px, WebP q85)
  * sebelum di-upload via $wire.upload. Non-gambar dikembalikan apa adanya.

@@ -41,7 +41,7 @@ triggers:
 # Peta Domain (entity -> permission prefix)
 - Master Data: `companies` (perusahaan), `data_kapal` (data kapal + `manage_kurva_s` + template upload/download), `galangan`, `kelembaban`, `cuaca`
 - Laporan: `laporan` (dipakai bersama oleh Laporan Harian & Mingguan: `laporan_view`, `laporan_show`, `laporan_create`, `laporan_update`, `laporan_delete`, `laporan_download`, `laporan_lampiran_preview`, `laporan_lampiran_download`, `laporan_export_excel`, `laporan_export_pdf`, `laporan_view_all_data_kapal`)
-- Settings: `users` (termasuk `users_impersonate`), `roles`, `configuration`, `manage_own_company`
+- Settings: `users` (termasuk `users_impersonate` + `users_approve` untuk approval pendaftaran), `roles`, `configuration`, `manage_own_company`
 - Lainnya: `notifications` (view, send), `chat` (view, create, delete), `dashboard_view`
 - Model laporan: `LaporanHarian` + anak `LaporanAktivitas`, `LaporanPersonel`, `LaporanPeralatan`, `LaporanConsumable`, `LaporanLampiran`, `LaporanExternal`; `LaporanMingguan` + `LaporanMingguanProgress`; Kurva-S: `KurvaSWorkGroup`, `KurvaSRencana`
 
@@ -127,7 +127,7 @@ Pola full-page form:
 ## Inventaris Komponen (CEK INI DULU sebelum buat komponen baru)
 | Kategori | Komponen | Path |
 |----------|----------|------|
-| Tombol | `<x-loading-button>` | `components/loading-button.blade.php` (variant filled + `<x-slot:icon>` custom SVG) |
+| Tombol | `<x-loading-button>` | `components/loading-button.blade.php` (variant filled + `<x-slot:icon>` ATAU prop `icon`/`iconClass`; varian icon-only `icon-blue`/`icon-red`/`icon-green`/`icon-amber`/`icon-gray` untuk aksi baris tabel) |
 | Tombol | `<x-cancel-button>` | `components/cancel-button.blade.php` |
 | Tombol | `<x-primary-button>` | `components/primary-button.blade.php` (legacy, no loading) |
 | Tombol | `<x-secondary-button>` | `components/secondary-button.blade.php` (legacy, no loading) |
@@ -162,11 +162,11 @@ Jika butuh variant baru (mis. warna/size berbeda), EXTEND komponen yang ada via 
 ## Aturan Pakai Komponen
 - `<x-loading-button>` (WAJIB untuk tombol filled/header action):
   - Props: `variant` (`primary`, `success`, `danger`, `warning`, `secondary`), `size` (`xs`/`sm`/`md`/`lg`), `target` (wire:target), `loadingText`, `title`.
-  - Icon: SELALU via `<x-slot:icon>` berisi inline SVG Heroicons (`w-4 h-4` untuk filled, `w-5 h-5` untuk tombol besar). TIDAK ada prop `icon` built-in di app ini.
+  - Icon: via `<x-slot:icon>` berisi inline SVG Heroicons (`w-4 h-4` untuk filled, `w-5 h-5` untuk tombol besar) ATAU prop `icon="nama"` (map builtin: edit/delete/view/check/plus/send/dll — cek komponen) + `iconClass` untuk ukuran/warna ikon.
   - Contoh: `<x-loading-button wire:click="exportExcel" target="exportExcel" variant="success" size="md" loadingText="Exporting..." title="Export Excel"><x-slot:icon><svg .../></x-slot:icon>Excel</x-loading-button>`.
   - Tombol navigasi (Tambah/View/Edit halaman) -> `wire:click` + redirect method di component: `return $this->redirect(route('...', $model), navigate: true);`. DILARANG raw `<a href>` ber-styling button (kecuali breadcrumb/text link).
   - `<x-loading-button>` di dalam SEL tabel dengan `loadingText` WAJIB fixed width (mis. `class="w-24"`): swap teks->spinner mengubah lebar tombol; pada tabel `whitespace-nowrap` + `overflow-x-auto` itu memunculkan scrollbar horizontal (height card "melompat").
-- Tombol ICON di dalam tabel (edit/delete/view) memakai pola raw `<button>` yang sudah ada (belum ada komponen icon-button — ikuti pola ini, jangan buat komponen baru tanpa kebutuhan):
+- Tombol ICON di dalam tabel (edit/delete/view/approve): PREFER `<x-loading-button variant="icon-blue|icon-red|icon-green|icon-amber|icon-gray" icon="..." wire:click="..." wire:key="...">` (padding `p-1.5` built-in, `size` diabaikan, spinner mengikuti `iconClass`) — varian ini memastikan ikon sejajar (anchor/button mentah tanpa `inline-flex` menggeser baseline). Pola raw `<button>` lama masih boleh dipakai untuk halaman yang sudah konsisten dengannya:
   ```blade
   <button wire:click="edit({{ $item->id }})"
       wire:loading.attr="disabled"
@@ -340,9 +340,9 @@ Jika ada ambiguitas yang berdampak besar -> TANYA dulu, jangan berasumsi.
 - Query berat/eksport besar -> queue/chunk (pola GenerateLaporan*Job).
 
 # Real-Time (laravel/reverb + Echo)
-- Echo client sudah dikonfigurasi di `resources/js/echo.js` (broadcaster: reverb).
-- Event broadcast: `App\Events\NewNotification`, `NewChatMessage`, `UserTyping` — kirim dengan `broadcast(new Xxx(...))->toOthers()` bila perlu.
-- Kanal privat di-authorize di `routes/channels.php` (`user.{id}`, `chat.{chatId}`). Setiap kanal baru WAJIB authorize.
+- Echo client sudah dikonfigurasi di `resources/js/echo.js` (broadcaster: reverb; `VITE_REVERB_*` di-embed saat `npm run build` — ganti env WAJIB rebuild).
+- Event broadcast: `App\Events\NewNotification`, `NewChatMessage`, `UserTyping`, `UserRegistered`, `UserApprovalStatusChanged` — kirim dengan `broadcast(new Xxx(...))->toOthers()` bila perlu; event yang di-fire dari `Model::booted()` dibungkus try/catch `event()` agar Reverb mati tidak merusak create/seed.
+- Kanal privat di-authorize di `routes/channels.php` (`user.{id}`, `chat.{chatId}`, `users.management`). Setiap kanal baru WAJIB authorize.
 - Jangan polling jika bisa broadcast.
 
 ## Menu Badge Realtime (pola Chat — sudah diterapkan)
@@ -350,7 +350,7 @@ Jika ada ambiguitas yang berdampak besar -> TANYA dulu, jangan berasumsi.
 - Hitung via 1 query, BUKAN loop: contoh `Chat::totalUnreadCountForUser($user->id)` (hormati `last_read_at` & `deleted_at` pivot per-user).
 - Listener realtime ada di `HasMenuItems::getListeners()` (diwarisi Sidebar & Navigation): `echo-private:user.{id},NewChatMessage` + event lokal `chat-unread-changed` -> handler `refreshUnreadChatBadge()` (no-op yang memicu re-render; cache `getMenuItems()` per-request).
 - Setiap titik "dibaca" WAJIB dispatch `chat-unread-changed` agar badge turun tanpa reload (contoh: `ChatIndex` saat pesan dibaca/chat dihapus).
-- Menu lain yang butuh badge realtime: isi `'badge'` di item menu + tambahkan listener broadcast/event Livewire yang relevan via `getListeners()` trait yang sama — JANGAN bikin mekanisme badge baru.
+- Menu lain yang butuh badge realtime: isi `'badge'` di item menu + tambahkan listener broadcast/event Livewire yang relevan via `getListeners()` trait yang sama — JANGAN bikin mekanisme badge baru. Opsional `'badgeTitle'` untuk tooltip kustom (default 'pesan belum dibaca'); parent boleh menjumlah badge children (contoh: Pengaturan = pending users). Contoh kedua setelah Chat: child "Manajemen User" menampilkan jumlah pendaftar `pending` (channel `users.management`, event `UserRegistered`/`UserApprovalStatusChanged` + fallback `user-management-changed` → `refreshMenuBadges`).
 
 # UX Detail (wajib, bukan opsional)
 - Setiap tabel: empty state (ikon + pesan), loading state, dan pagination.
@@ -449,6 +449,7 @@ JANGAN bocorkan pesan exception mentah ke user.
 - Sertakan minimal Feature test (PHPUnit) untuk: authorize gagal/berhasil, CRUD, dan permission gate.
 - Jalankan `./vendor/bin/pint` (code style) sebelum selesai.
 - Factory & Seeder idempotent; daftarkan seeder baru di DatabaseSeeder dengan urutan benar (Permission -> Role -> User -> data master -> data laporan/contoh).
+- Gotcha: `User::create` memicu broadcast `UserRegistered` (`BroadcastEvent` masuk queue) — test dengan `Queue::assertNothingPushed()` WAJIB membuat user sebelum `Queue::fake()`. Suite penuh berat (banyak test DOCX/PDF nyata); iterasi pakai `--filter`.
 
 # Security-Aware (WAJIB, bukan opsional)
 - Semua endpoint/aksi ter-authorize: `can:` middleware di route + `$this->authorize()`/Policy di component.
@@ -461,9 +462,17 @@ JANGAN bocorkan pesan exception mentah ke user.
 - Login: OAuth2 Authorization Code ke sso-server (`config('services.sso.*')`, aktif bila `IS_USING_SSO=true`); callback di `App\Http\Controllers\Auth\SsoAuthController` (validasi `state` di session).
 - Endpoint sinkronisasi dari sso-server di `routes/api.php` prefix `/sso` (`ping`, `users`, `users/sync`, `users/remove`, `users/sync-roles`, `roles`, `roles/sync`, `roles/delete`, `permissions`) via `SsoSyncController`, dilindungi `throttle:60,1` + middleware `sso.secret` (`VerifySsoSecret`: header `X-SSO-Secret`, dibandingkan `hash_equals` terhadap `SSO_API_SECRET`).
 - Mengubah path/payload endpoint ini WAJIB diikuti perubahan di sisi sso-server (dan sebaliknya).
+- `SsoAuthController` mendelegasikan find-or-create ke `SocialAuthService::resolveSsoUser()` — SSO = IdP tepercaya: bypass gate registrasi & approval (user selalu `approved` + role `user`).
+
+# Auth Alternatif & Registrasi (Google, Passkey, Approval)
+- Google OAuth: `laravel/socialite` + `GoogleAuthController` (`auth/google/*`, route hanya ada bila `GOOGLE_AUTH_ENABLED`). Intent login TIDAK pernah membuat akun; intent register (`context=register`) mengikuti gate registrasi/approval yang sama dengan Register lokal.
+- Passkey: `spatie/laravel-passkeys` (`PASSKEY_AUTH_ENABLED`, `PASSKEY_SECURED_RP_IDS` untuk host non-HTTPS selain localhost; view override `resources/views/vendor/passkeys/`; kelola di `Livewire\Profile\ManagePasskeys`). Wajib HTTPS atau localhost — rp.id mengikat host.
+- Registrasi publik dua lapis: `registration.deadline` (aktif + masa depan, middleware `registration.open`) lalu `registration.requires_approval` (default on → user `pending`, nonaktif, tanpa role; email verifikasi dikirim saat `UserService::approveUser`). Semua key `registration.*` diatur admin via Konfigurasi System (category `registration`, `ConfigDataType::Datetime`).
+- Approval di `UserManagement`: permission `users_approve`, `UserPolicy::approve/reject`, banner pending + filter status + badge `UserApprovalStatus` (badgeClass WAJIB `text-center` per BadgeAlignmentTest), badge menu realtime (lihat Menu Badge Realtime).
+- `SystemConfiguration::get()` meng-cache HANYA `{value, data_type}` mentah (aturan `cache.serializable_classes=false`) — cast (Carbon/bool) dilakukan setelah dibaca; nilai kosong di seeder pakai `''` (kolom `value` NOT NULL).
 
 # Encrypted Route Model Binding (WAJIB untuk semua model yang tampil di URL)
-- Model di route parameter WAJIB trait `App\Traits\HasEncryptedRouteKey` (sudah dipakai `LaporanHarian` & `LaporanMingguan`).
+- Model di route parameter WAJIB trait `App\Traits\HasEncryptedRouteKey` (dipakai `Laporan*`, `DataKapal`, `ProyekFolder`, `RapatFile`, `PengujianFile`, dll — ikuti pola yang ada).
   Tujuan: ID di URL berupa ciphertext, tidak bisa ditebak/di-enumerate (cegah IDOR).
 - Route tetap normal: `Route::get('/{laporanHarian}', LaporanHarianShow::class)`.
 - Saat menerima ID di method Livewire (mis. `edit($id)` dari tombol): DEKRIPSI dengan `Crypt::decryptString($id)` atau pakai route-model-binding — JANGAN pakai ID mentah.

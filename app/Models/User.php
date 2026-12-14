@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Enums\UserApprovalStatus;
+use App\Events\UserApprovalStatusChanged;
+use App\Events\UserRegistered;
 use App\Notifications\CustomResetPassword;
 use App\Notifications\CustomVerifyEmail;
 use App\Traits\HasUserStamps;
@@ -12,22 +15,32 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Log;
+use Spatie\LaravelPasskeys\Models\Concerns\HasPasskeys;
+use Spatie\LaravelPasskeys\Models\Concerns\InteractsWithPasskeys;
 use Spatie\Permission\Traits\HasRoles;
 
-class User extends Authenticatable implements MustVerifyEmail
+class User extends Authenticatable implements HasPasskeys, MustVerifyEmail
 {
-    use HasFactory, HasRoles, Notifiable;
+    use HasFactory, HasRoles, InteractsWithPasskeys, Notifiable;
     use HasUserStamps;
 
     protected $fillable = [
         'name',
         'email',
+        'google_id',
         'password',
         'pending_email',
         'owner_id',
         'phone',
         'position',
         'is_active',
+        'approval_status',
+        'approved_at',
+        'approved_by',
+        'rejected_at',
+        'rejected_by',
+        'rejection_reason',
         'email_verified_at',
     ];
 
@@ -42,7 +55,62 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'approval_status' => UserApprovalStatus::class,
+            'approved_at' => 'datetime',
+            'rejected_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Broadcast lifecycle events ke channel private users.management agar
+     * halaman Manajemen User realtime:
+     * - UserRegistered: setiap create (badge bisa naik).
+     * - UserApprovalStatusChanged: approval_status berubah (approve/reject)
+     *   atau user dihapus (badge turun).
+     * Wrapped in try/catch — server Reverb mati tidak boleh merusak
+     * registrasi, approval, seeding, atau API sync.
+     */
+    protected static function booted(): void
+    {
+        static::created(function (User $user): void {
+            try {
+                // event() (bukan broadcast()) agar kegagalan broadcasting muncul
+                // di dalam call ini dan bisa ditangkap — broadcast() hanya
+                // menunda pengiriman ke destructor PendingBroadcast.
+                event(new UserRegistered($user));
+            } catch (\Throwable $e) {
+                Log::warning('UserRegistered broadcast failed', [
+                    'user_id' => $user->id,
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        });
+
+        static::updated(function (User $user): void {
+            if (! $user->wasChanged('approval_status')) {
+                return;
+            }
+
+            try {
+                event(new UserApprovalStatusChanged($user));
+            } catch (\Throwable $e) {
+                Log::warning('UserApprovalStatusChanged broadcast failed', [
+                    'user_id' => $user->id,
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        });
+
+        static::deleted(function (User $user): void {
+            try {
+                event(new UserApprovalStatusChanged($user, deleted: true));
+            } catch (\Throwable $e) {
+                Log::warning('UserApprovalStatusChanged broadcast failed', [
+                    'user_id' => $user->id,
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        });
     }
 
     // Relationships
@@ -73,6 +141,16 @@ class User extends Authenticatable implements MustVerifyEmail
             ->withTimestamps();
     }
 
+    public function approver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function rejecter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'rejected_by');
+    }
+
     public function laporanHarian(): HasMany
     {
         return $this->hasMany(LaporanHarian::class);
@@ -94,10 +172,40 @@ class User extends Authenticatable implements MustVerifyEmail
         return $query->where('owner_id', $ownerId);
     }
 
+    public function scopePendingApproval($query)
+    {
+        return $query->where('approval_status', UserApprovalStatus::Pending);
+    }
+
+    public function scopeApproved($query)
+    {
+        return $query->where('approval_status', UserApprovalStatus::Approved);
+    }
+
+    public function scopeRejected($query)
+    {
+        return $query->where('approval_status', UserApprovalStatus::Rejected);
+    }
+
     // Accessors
     public function getIsAdminAttribute(): bool
     {
         return $this->hasRole(['super admin', 'admin']);
+    }
+
+    public function getIsPendingAttribute(): bool
+    {
+        return $this->approval_status === UserApprovalStatus::Pending;
+    }
+
+    public function getIsApprovedAttribute(): bool
+    {
+        return $this->approval_status === UserApprovalStatus::Approved;
+    }
+
+    public function getIsRejectedAttribute(): bool
+    {
+        return $this->approval_status === UserApprovalStatus::Rejected;
     }
 
     public function getFullNameAttribute(): string

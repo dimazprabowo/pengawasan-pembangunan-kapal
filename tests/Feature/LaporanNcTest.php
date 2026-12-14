@@ -302,13 +302,16 @@ class LaporanNcTest extends TestCase
     #[Test]
     public function upload_file_nc_ditolak_tanpa_permission_update(): void
     {
+        // User dibuat sebelum Queue::fake() — event broadcast UserRegistered
+        // mendorong BroadcastEvent dan akan merusak assertNothingPushed.
+        $user = User::create(['name' => 'Pembaca NC', 'email' => 'reader-nc@x.test', 'password' => bcrypt('x')]);
+        $user->givePermissionTo('laporan_view');
+        $this->actingAs($user);
+
         Queue::fake();
         Storage::fake('local');
         $this->service->syncNc($this->laporan(), [['row_key' => 'a', 'kendala' => 'Temuan']]);
         $nc = LaporanNc::firstOrFail();
-        $user = User::create(['name' => 'Pembaca NC', 'email' => 'reader-nc@x.test', 'password' => bcrypt('x')]);
-        $user->givePermissionTo('laporan_view');
-        $this->actingAs($user);
         Livewire::test(LaporanNcList::class, ['dataKapal' => $this->dataKapal])
             ->set('ncUploads.'.$nc->id.'.open.satu.file', UploadedFile::fake()->image('open.jpg'))
             ->call('uploadNcFiles', $nc->id, 'open');

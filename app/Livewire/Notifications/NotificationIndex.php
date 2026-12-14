@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Notifications;
 
+use App\Livewire\Traits\HasNotification;
 use App\Models\Notification;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Facades\Auth;
@@ -10,11 +11,19 @@ use Livewire\WithPagination;
 
 class NotificationIndex extends Component
 {
-    use AuthorizesRequests, WithPagination;
-
-    protected $paginationTheme = 'tailwind';
+    use AuthorizesRequests, HasNotification, WithPagination;
 
     public string $filter = 'all'; // all, unread, read
+
+    // Delete Modal
+    public bool $showDeleteModal = false;
+
+    public ?int $deletingNotificationId = null;
+
+    public ?string $deletingNotificationTitle = null;
+
+    // Delete All Read Modal
+    public bool $showDeleteAllModal = false;
 
     public function mount(): void
     {
@@ -35,6 +44,7 @@ class NotificationIndex extends Component
         if ($notification) {
             $notification->markAsRead();
             $this->dispatch('notifications-read');
+            $this->notifySuccess('Notifikasi ditandai sudah dibaca.');
         }
     }
 
@@ -45,15 +55,38 @@ class NotificationIndex extends Component
             ->update(['read_at' => now()]);
 
         $this->dispatch('notifications-read');
+        $this->notifySuccess('Semua notifikasi ditandai sudah dibaca.');
     }
 
-    public function deleteNotification(int $notificationId): void
+    public function confirmDeleteNotification(int $notificationId): void
     {
-        Notification::where('id', $notificationId)
+        $notification = Notification::where('id', $notificationId)
+            ->where('user_id', Auth::id())
+            ->first();
+
+        if ($notification) {
+            $this->deletingNotificationId = $notification->id;
+            $this->deletingNotificationTitle = $notification->title;
+            $this->showDeleteModal = true;
+        }
+    }
+
+    public function deleteNotification(): void
+    {
+        Notification::where('id', $this->deletingNotificationId)
             ->where('user_id', Auth::id())
             ->delete();
 
+        $this->showDeleteModal = false;
+        $this->deletingNotificationId = null;
+        $this->deletingNotificationTitle = null;
         $this->dispatch('notifications-read');
+        $this->notifySuccess('Notifikasi berhasil dihapus.');
+    }
+
+    public function confirmDeleteAllRead(): void
+    {
+        $this->showDeleteAllModal = true;
     }
 
     public function deleteAllRead(): void
@@ -62,7 +95,9 @@ class NotificationIndex extends Component
             ->read()
             ->delete();
 
+        $this->showDeleteAllModal = false;
         $this->dispatch('notifications-read');
+        $this->notifySuccess('Semua notifikasi yang sudah dibaca berhasil dihapus.');
     }
 
     public function getListeners(): array

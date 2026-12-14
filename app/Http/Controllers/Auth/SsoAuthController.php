@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
+use App\Services\SocialAuthService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
@@ -52,7 +52,7 @@ class SsoAuthController extends Controller
     /**
      * Handle callback from SSO Server after authorization.
      */
-    public function callback(Request $request)
+    public function callback(Request $request, SocialAuthService $socialAuth)
     {
         if (! config('services.sso.enabled')) {
             return redirect()->route('login')->withErrors([
@@ -110,7 +110,12 @@ class SsoAuthController extends Controller
             // Exchange authorization code for access token
             Log::info('SSO exchanging code for token');
 
-            $tokenResponse = Http::asForm()->post(config('services.sso.base_url').'/oauth/token', [
+            $http = Http::asForm();
+            if (! config('services.sso.verify_ssl', true)) {
+                $http = $http->withoutVerifying();
+            }
+
+            $tokenResponse = $http->post(config('services.sso.base_url').'/oauth/token', [
                 'grant_type' => 'authorization_code',
                 'client_id' => config('services.sso.client_id'),
                 'client_secret' => config('services.sso.client_secret'),
@@ -142,8 +147,12 @@ class SsoAuthController extends Controller
             Log::info('SSO token obtained, fetching user info');
 
             // Fetch user info from SSO Server
-            $userResponse = Http::withToken($accessToken)
-                ->get(config('services.sso.base_url').'/api/user');
+            $userHttp = Http::withToken($accessToken);
+            if (! config('services.sso.verify_ssl', true)) {
+                $userHttp = $userHttp->withoutVerifying();
+            }
+
+            $userResponse = $userHttp->get(config('services.sso.base_url').'/api/user');
 
             if ($userResponse->failed()) {
                 Log::error('SSO user fetch failed', [
@@ -163,7 +172,7 @@ class SsoAuthController extends Controller
             ]);
 
             // Find or create user in local database
-            $user = $this->findOrCreateUser($ssoUser);
+            $user = $socialAuth->resolveSsoUser($ssoUser);
 
             if (! $user->is_active) {
                 return redirect()->route('login')->withErrors([
@@ -194,54 +203,8 @@ class SsoAuthController extends Controller
             ]);
 
             return redirect()->route('login')->withErrors([
-                'sso' => 'Terjadi kesalahan saat autentikasi SSO: '.$e->getMessage(),
+                'sso' => 'Terjadi kesalahan saat autentikasi SSO. Silakan coba lagi.',
             ]);
         }
-    }
-
-    /**
-     * Find existing user or create a new one from SSO data.
-     * SSO users always get email_verified_at set and default 'user' role.
-     */
-    protected function findOrCreateUser(array $ssoUser): User
-    {
-        $user = User::where('email', $ssoUser['email'])->first();
-
-        if ($user) {
-            // Update existing user with latest SSO data
-            $updateData = ['name' => $ssoUser['name']];
-
-            // Ensure email is verified for SSO users
-            if (! $user->email_verified_at) {
-                $updateData['email_verified_at'] = now();
-            }
-
-            $user->update($updateData);
-
-            // Ensure user has at least 'user' role
-            if (method_exists($user, 'hasRole') && ! $user->hasAnyRole($user->getRoleNames())) {
-                $user->assignRole('user');
-            }
-
-            Log::info('SSO existing user updated', ['user_id' => $user->id]);
-        } else {
-            // Create new user from SSO data
-            $user = User::create([
-                'name' => $ssoUser['name'],
-                'email' => $ssoUser['email'],
-                'password' => bcrypt(Str::random(32)),
-                'email_verified_at' => now(),
-                'is_active' => true,
-            ]);
-
-            // Assign default 'user' role
-            if (method_exists($user, 'assignRole')) {
-                $user->assignRole('user');
-            }
-
-            Log::info('SSO new user created', ['user_id' => $user->id, 'email' => $user->email]);
-        }
-
-        return $user;
     }
 }

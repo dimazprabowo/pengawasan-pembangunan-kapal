@@ -16,11 +16,18 @@ return new class extends Migration
             $table->foreignId('owner_id')->nullable()->constrained('owners')->onDelete('set null');
             $table->string('name');
             $table->string('email')->unique();
+            $table->string('google_id')->nullable()->unique();
             $table->string('pending_email')->nullable();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('phone', 20)->nullable();
             $table->string('position')->nullable();
             $table->boolean('is_active')->default(true);
+            $table->string('approval_status')->default('approved');
+            $table->foreignId('approved_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamp('approved_at')->nullable();
+            $table->foreignId('rejected_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamp('rejected_at')->nullable();
+            $table->text('rejection_reason')->nullable();
             $table->string('password');
             $table->rememberToken();
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
@@ -29,6 +36,7 @@ return new class extends Migration
 
             $table->index('owner_id');
             $table->index('is_active');
+            $table->index('approval_status');
         });
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {

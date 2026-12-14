@@ -2,6 +2,8 @@
 
 namespace App\Enums;
 
+use Illuminate\Support\Carbon;
+
 enum ConfigDataType: string
 {
     case String = 'string';
@@ -9,6 +11,7 @@ enum ConfigDataType: string
     case Boolean = 'boolean';
     case Json = 'json';
     case Array = 'array';
+    case Datetime = 'datetime';
 
     public function label(): string
     {
@@ -18,6 +21,7 @@ enum ConfigDataType: string
             self::Boolean => 'Boolean',
             self::Json => 'JSON',
             self::Array => 'Array',
+            self::Datetime => 'Datetime',
         };
     }
 
@@ -40,6 +44,7 @@ enum ConfigDataType: string
             self::Boolean => filter_var($value, FILTER_VALIDATE_BOOLEAN),
             self::Json => json_decode($value, true),
             self::Array => explode(',', $value),
+            self::Datetime => $value ? Carbon::parse($value) : null,
             default => $value,
         };
     }

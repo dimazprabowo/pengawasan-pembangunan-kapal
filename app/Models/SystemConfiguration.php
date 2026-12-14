@@ -64,11 +64,32 @@ class SystemConfiguration extends Model
             return $default;
         }
 
-        return Cache::remember("config.{$key}", 3600, function () use ($key, $default) {
+        // Cache nilai mentah (string + data_type) — cache.serialization=json
+        // melarang objek, jadi cast (mis. Carbon untuk datetime) dilakukan
+        // setelah data keluar dari cache.
+        $resolve = function () use ($key) {
             $config = self::where('key', $key)->where('is_active', true)->first();
 
-            return $config ? $config->parsed_value : $default;
-        });
+            return $config
+                ? ['value' => $config->value, 'data_type' => $config->getRawOriginal('data_type')]
+                : false;
+        };
+
+        $raw = Cache::get("config.{$key}");
+
+        // Format cache lama (parsed value langsung) dianggap stale — recompute.
+        if ($raw !== false && ! is_array($raw)) {
+            Cache::forget("config.{$key}");
+            $raw = null;
+        }
+
+        $raw ??= Cache::remember("config.{$key}", 3600, $resolve);
+
+        if ($raw === false) {
+            return $default;
+        }
+
+        return ConfigDataType::from($raw['data_type'])->cast((string) $raw['value']);
     }
 
     public static function set(string $key, $value, string $category = 'general', string $dataType = 'string'): self

@@ -93,9 +93,15 @@
                                     @foreach(array_filter($item['children']) as $child)
                                         <a href="{{ route($child['route']) }}"
                                            wire:navigate
-                                           class="block px-3 py-2 text-sm transition-colors
+                                           class="flex items-center justify-between px-3 py-2 text-sm transition-colors
                                                   {{ ($child['active'] ?? false) ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 font-medium' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-white' }}">
-                                            {{ $child['name'] }}
+                                            <span>{{ $child['name'] }}</span>
+                                            @if(isset($child['badge']) && $child['badge'] > 0)
+                                                <span title="{{ $child['badge'] }} {{ $child['badgeTitle'] ?? 'pesan belum dibaca' }}"
+                                                      class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full text-[11px] font-bold leading-none text-white bg-gradient-to-br from-rose-500 to-red-600 shadow-sm shadow-rose-500/40 ring-1 ring-white/20 dark:ring-white/10">
+                                                    {{ $child['badge'] > 99 ? '99+' : $child['badge'] }}
+                                                </span>
+                                            @endif
                                         </a>
                                     @endforeach
                                 </div>
@@ -115,9 +121,15 @@
                                 <a href="{{ route($child['route']) }}"
                                    wire:navigate
                                    @click="if(window.innerWidth < 1024) Alpine.store('sidebar').close()"
-                                   class="block px-3 py-2 text-sm rounded-lg transition-colors
+                                   class="flex items-center justify-between px-3 py-2 text-sm rounded-lg transition-colors
                                           {{ ($child['active'] ?? false) ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 font-medium' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-white' }}">
-                                    {{ $child['name'] }}
+                                    <span>{{ $child['name'] }}</span>
+                                    @if(isset($child['badge']) && $child['badge'] > 0)
+                                        <span title="{{ $child['badge'] }} {{ $child['badgeTitle'] ?? 'pesan belum dibaca' }}"
+                                              class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full text-[11px] font-bold leading-none text-white bg-gradient-to-br from-rose-500 to-red-600 shadow-sm shadow-rose-500/40 ring-1 ring-white/20 dark:ring-white/10">
+                                            {{ $child['badge'] > 99 ? '99+' : $child['badge'] }}
+                                        </span>
+                                    @endif
                                 </a>
                             @endforeach
                         </div>
@@ -151,7 +163,7 @@
                             </div>
                             @if(isset($item['badge']) && $item['badge'] > 0)
                                 <span :class="Alpine.store('sidebar').collapsed && 'lg:hidden'"
-                                      title="{{ $item['badge'] }} pesan belum dibaca"
+                                      title="{{ $item['badge'] }} {{ $item['badgeTitle'] ?? 'pesan belum dibaca' }}"
                                       class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full text-[11px] font-bold leading-none text-white bg-gradient-to-br from-rose-500 to-red-600 shadow-sm shadow-rose-500/40 ring-1 ring-white/20 dark:ring-white/10">
                                     {{ $item['badge'] > 99 ? '99+' : $item['badge'] }}
                                 </span>
