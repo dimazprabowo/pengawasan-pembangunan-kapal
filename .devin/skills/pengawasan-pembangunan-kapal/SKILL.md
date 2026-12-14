@@ -257,13 +257,17 @@ Setiap perubahan search/filter menampilkan toast jumlah hasil — pola sudah dit
     - `#[Url(as: 'tab')] public string $tab = 'default';` (import `Livewire\Attributes\Url`) -> tab persist di query string, refresh/back button aman.
     - WAJIB whitelist value-nya di `mount()` (`#[Url]` terisi SEBELUM `mount()` jalan) dan di `setTab()` — `?tab=asal` dari URL tidak boleh menghasilkan panel kosong:
       ```php
-      private const TABS = ['drawing', 'vendor', 'material', 'pengujian', 'rapat'];
+      #[Url(as: 'tab')]
+      public string $tab = self::TABS[0];
+
+      private const TABS = ['penandatangan', 'drawing', 'vendor', 'material', 'pengujian', 'rapat'];
 
       public function mount(...): void
       {
-          $this->tab = in_array($this->tab, self::TABS, true) ? $this->tab : 'drawing';
+          $this->tab = in_array($this->tab, self::TABS, true) ? $this->tab : self::TABS[0];
       }
       ```
+    - Default & fallback WAJIB `self::TABS[0]` (bukan literal) — urutan `TABS` = urutan tab di Blade, jadi menambah tab di depan otomatis menjadi tab awal (pernah terjadi: tab Penandatangan ditaruh pertama tapi default literal masih `'drawing'`).
 
 # File Storage & Lampiran (pola WAJIB — async via queue)
 Alur yang ADA (disk `local` saja, TANPA S3; I/O upload bersama melalui `App\Services\FileStorageService`):

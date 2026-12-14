@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\LaporanMingguan\LaporanMingguanCreate;
 use App\Models\DataKapal;
 use App\Models\KurvaSRencana;
 use App\Models\KurvaSWorkGroup;
@@ -13,7 +14,9 @@ use App\Services\KurvaSService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\Test;
+use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
 /**
@@ -696,5 +699,34 @@ class KurvaSAdendumTest extends TestCase
         $dk = $dk->fresh();
         $this->assertNull($svc->getHariKeFromDate($dk, Carbon::parse('2026-06-28')));
         $this->assertSame(178, $svc->getHariKeFromDate($dk, Carbon::parse('2026-07-01')));
+    }
+
+    #[Test]
+    public function validasi_minggu_ke_laporan_mingguan_menerima_minggu_adendum(): void
+    {
+        $dk = $this->dataKapalKontrak(); // 20 minggu kontrak
+        $this->service()->saveAdendum($dk, ['durasi_hari' => 30, 'plan' => []]); // minggu 21-24
+        $dk = $dk->fresh();
+
+        $this->assertSame(24, $this->kontrak()->getTotalMingguAkhir($dk));
+
+        $user = User::factory()->create();
+        Permission::findOrCreate('laporan_create');
+        Permission::findOrCreate('laporan_view_all_data_kapal');
+        $user->givePermissionTo(['laporan_create', 'laporan_view_all_data_kapal']);
+
+        // Minggu adendum diterima (field lain boleh error — hanya minggu_ke yang dicek).
+        Livewire::actingAs($user)
+            ->test(LaporanMingguanCreate::class, ['dataKapal' => $dk])
+            ->set('minggu_ke', 24)
+            ->call('save')
+            ->assertHasNoErrors(['minggu_ke']);
+
+        // Di luar minggu adendum terakhir tetap ditolak.
+        Livewire::actingAs($user)
+            ->test(LaporanMingguanCreate::class, ['dataKapal' => $dk])
+            ->set('minggu_ke', 25)
+            ->call('save')
+            ->assertHasErrors(['minggu_ke']);
     }
 }

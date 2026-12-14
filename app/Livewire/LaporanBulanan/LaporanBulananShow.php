@@ -3,6 +3,7 @@
 namespace App\Livewire\LaporanBulanan;
 
 use App\Jobs\GenerateLaporanBulananJob;
+use App\Jobs\GenerateLaporanMingguanJob;
 use App\Jobs\ProcessLaporanBulananPengesahan;
 use App\Jobs\ReleaseLaporanBulananPdfJob;
 use App\Livewire\Traits\ChecksLaporanCompleteness;
@@ -11,6 +12,7 @@ use App\Livewire\Traits\HasNotification;
 use App\Models\DataKapal;
 use App\Models\KurvaSWorkGroup;
 use App\Models\LaporanBulanan;
+use App\Models\LaporanMingguan;
 use App\Services\FilePathService;
 use App\Services\FileStorageService;
 use App\Services\KontrakPeriodeService;
@@ -146,6 +148,39 @@ class LaporanBulananShow extends Component
             } elseif ($this->laporan->isPdfFailed()) {
                 $this->notifyError('Generate PDF rilis gagal. Silakan coba lagi.');
             }
+        }
+    }
+
+    /**
+     * Generate dokumen Word laporan mingguan pada bulan ini (dipicu per
+     * baris — hanya untuk yang belum tergenerate; completed/processing
+     * diabaikan).
+     */
+    public function generateMingguanDoc(int $laporanMingguanId): void
+    {
+        $mingguan = LaporanMingguan::where('data_kapal_id', $this->laporan->data_kapal_id)
+            ->findOrFail($laporanMingguanId);
+        $this->authorize('generateWord', $mingguan);
+
+        if ($mingguan->isDocCompleted() || $mingguan->isDocProcessing()) {
+            return;
+        }
+
+        try {
+            if ($mingguan->doc_path) {
+                app(FilePathService::class)->delete($mingguan->doc_path);
+            }
+
+            $mingguan->update(['doc_status' => 'pending', 'doc_error' => null]);
+            GenerateLaporanMingguanJob::dispatch($mingguan);
+
+            $this->notifySuccess('Proses generate dokumen "'.$mingguan->judul.'" dimulai.');
+        } catch (\Exception $e) {
+            Log::error('Generate dokumen mingguan dari show bulanan gagal', [
+                'laporan_mingguan_id' => $laporanMingguanId,
+                'error' => $e->getMessage(),
+            ]);
+            $this->notifyError('Gagal memulai proses generate dokumen. Silakan coba lagi.');
         }
     }
 
@@ -414,8 +449,11 @@ class LaporanBulananShow extends Component
             }
         }
 
+        $laporanMingguanBulan = $service->getMingguanBulan($this->laporan);
+
         return view('livewire.laporan-bulanan.laporan-bulanan-show', [
-            'laporanMingguanBulan' => $service->getMingguanBulan($this->laporan),
+            'laporanMingguanBulan' => $laporanMingguanBulan,
+            'hasProcessingMingguanDocs' => $laporanMingguanBulan->contains(fn ($m) => $m->isDocProcessing()),
             'kurvaSChartData' => $chartData,
             'dataKapalNama' => $this->laporan->dataKapal?->nama,
             'totalRencana' => $totalRencana,

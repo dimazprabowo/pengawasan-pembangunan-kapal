@@ -59,6 +59,20 @@ class KontrakPeriodeService
     }
 
     /**
+     * Nomor minggu TERAKHIR proyek = minggu_sampai adendum terakhir bila
+     * ada, selain itu total minggu kontrak. Dipakai sebagai batas max
+     * minggu_ke laporan — opsi dropdown sudah mencakup minggu adendum.
+     */
+    public function getTotalMingguAkhir(DataKapal $dataKapal): int
+    {
+        $list = $this->getAdendumList($dataKapal);
+
+        return $list === []
+            ? $this->getTotalMinggu($dataKapal)
+            : $list[array_key_last($list)]['minggu_sampai'];
+    }
+
+    /**
      * Total minggu proyek = floor(durasi_hari / 7), minimal 1.
      * Sisa pembagian (< 7 hari) digabung ke minggu terakhir
      * sehingga minggu terakhir maksimal 13 hari. 0 jika kontrak belum diatur.

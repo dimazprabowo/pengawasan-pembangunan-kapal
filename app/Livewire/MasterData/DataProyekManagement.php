@@ -24,7 +24,7 @@ class DataProyekManagement extends Component
     public DataKapal $dataKapal;
 
     #[Url(as: 'tab')]
-    public string $tab = 'drawing';
+    public string $tab = self::TABS[0];
 
     private const TABS = ['penandatangan', 'drawing', 'vendor', 'material', 'pengujian', 'rapat'];
 
@@ -34,7 +34,7 @@ class DataProyekManagement extends Component
         $this->authorizeDataKapalAccess($dataKapal);
 
         $this->dataKapal = $dataKapal;
-        $this->tab = in_array($this->tab, self::TABS, true) ? $this->tab : 'drawing';
+        $this->tab = in_array($this->tab, self::TABS, true) ? $this->tab : self::TABS[0];
     }
 
     public function setTab(string $tab): void

@@ -39,12 +39,19 @@ class DataProyekTabTest extends TestCase
             ->assertSet('tab', 'rapat');
     }
 
-    public function test_invalid_tab_from_query_string_falls_back_to_drawing(): void
+    public function test_default_tab_is_penandatangan(): void
+    {
+        Livewire::actingAs($this->admin())
+            ->test(DataProyekManagement::class, ['dataKapal' => $this->kapal()])
+            ->assertSet('tab', 'penandatangan');
+    }
+
+    public function test_invalid_tab_from_query_string_falls_back_to_penandatangan(): void
     {
         Livewire::actingAs($this->admin())
             ->withQueryParams(['tab' => 'ngawur'])
             ->test(DataProyekManagement::class, ['dataKapal' => $this->kapal()])
-            ->assertSet('tab', 'drawing');
+            ->assertSet('tab', 'penandatangan');
     }
 
     public function test_set_tab_ignores_unknown_value(): void

@@ -230,7 +230,9 @@ class LaporanFinalWordService
         $t = $this->newTable();
         $this->headerRow($t, [1426, 2100, 1800, 1900, 1800],
             ['Minggu', 'Progres Fisik Mingguan', 'Rencana (Akum.)', 'Realisasi (Akum.)', 'Deviasi (Akum.)']);
-        foreach ($rows as $e) {
+        // Tabel hanya minggu yang sudah ada realisasinya; grafik memakai
+        // seluruh horizon (rencana kontrak + adendum) seperti dashboard.
+        foreach ($rows->whereNotNull('cumulative_actual') as $e) {
             $t->addRow();
             $t->addCell(1426, $this->bodyCell())->addText('Minggu '.$e['minggu_ke'], $this->smallFont());
             $t->addCell(2100, $this->bodyCell())->addText($this->pct($e['week_actual']), $this->smallFont(), $this->center());
@@ -243,8 +245,11 @@ class LaporanFinalWordService
         // Grafik Kurva-S native Word (editable): Rencana vs Realisasi rata-rata.
         // Warna di-read sebagai warna SERIES oleh injectChartParts (bukan per-titik);
         // label data dimatikan agar 2xN label tidak saling menimpa.
+        // null -> '' : writer mengeluarkan <c:v></c:v> (dibuang tidyChartXml
+        // jadi gap); passing null memicu deprecation writeRaw() di vendor.
+        $series = fn (string $key) => $rows->pluck($key)->map(fn ($v) => $v ?? '')->all();
         $categories = $rows->pluck('minggu_ke')->map(fn ($w) => 'M'.$w)->all();
-        $chart = new Chart('line', $categories, $rows->pluck('cumulative_plan_contract')->all(), [
+        $chart = new Chart('line', $categories, $series('cumulative_plan_contract'), [
             'width' => 5731500, // ~ lebar konten A4 (9026 twip)
             'height' => 3600000, // 10 cm
             'colors' => ['3B82F6', 'F59E0B', '10B981'], // Rencana biru, Adendum amber, Realisasi hijau (selaras chart dashboard)
@@ -262,9 +267,9 @@ class LaporanFinalWordService
         // Seri rencana adendum = segmen terpisah (berpangkal di minggu kontrak
         // terakhir) — tidak disambung ke garis rencana kontrak.
         if ($rows->pluck('cumulative_plan_adendum')->contains(fn ($v) => $v !== null)) {
-            $chart->addSeries($categories, $rows->pluck('cumulative_plan_adendum')->all(), 'Rencana Adendum (%)');
+            $chart->addSeries($categories, $series('cumulative_plan_adendum'), 'Rencana Adendum (%)');
         }
-        $chart->addSeries($categories, $rows->pluck('cumulative_actual')->all(), 'Realisasi (%)');
+        $chart->addSeries($categories, $series('cumulative_actual'), 'Realisasi (%)');
         WordStyleService::setComplexBlock($processor, 'kurva_s_chart', $chart);
         $this->charts[] = $chart;
     }

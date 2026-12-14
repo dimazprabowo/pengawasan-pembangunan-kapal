@@ -2,6 +2,7 @@
 
 namespace App\Livewire\LaporanMingguan;
 
+use App\Jobs\GenerateLaporanHarianJob;
 use App\Jobs\GenerateLaporanMingguanJob;
 use App\Jobs\ReleaseLaporanMingguanPdfJob;
 use App\Livewire\Traits\ChecksLaporanCompleteness;
@@ -19,6 +20,7 @@ use App\Services\LaporanNcService;
 use App\Services\QueueStatusService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -316,6 +318,53 @@ class LaporanMingguanShow extends Component
             } elseif ($this->laporan->isPdfFailed()) {
                 $this->notifyError('Generate PDF rilis gagal. Silakan coba lagi.');
             }
+        }
+
+        // Muat ulang status dokumen harian teragregasi selama masih ada yang diproses.
+        if ($this->availableLaporanHarian?->contains(fn ($h) => $h->isDocProcessing())) {
+            $this->loadAvailableLaporanHarian();
+        }
+    }
+
+    /**
+     * Ada dokumen harian teragregasi yang masih pending/processing —
+     * dipakai untuk menjaga wire:poll status dokumen tetap aktif.
+     */
+    public function hasProcessingHarianDocs(): bool
+    {
+        return (bool) $this->availableLaporanHarian?->contains(fn ($h) => $h->isDocProcessing());
+    }
+
+    /**
+     * Generate dokumen Word laporan harian teragregasi (dipicu per baris —
+     * hanya untuk yang belum tergenerate; completed/processing diabaikan).
+     */
+    public function generateHarianDoc(int $laporanHarianId): void
+    {
+        $harian = LaporanHarian::where('data_kapal_id', $this->laporan->data_kapal_id)
+            ->findOrFail($laporanHarianId);
+        $this->authorize('generateWord', $harian);
+
+        if ($harian->isDocCompleted() || $harian->isDocProcessing()) {
+            return;
+        }
+
+        try {
+            if ($harian->doc_path) {
+                app(FilePathService::class)->delete($harian->doc_path);
+            }
+
+            $harian->update(['doc_status' => 'pending', 'doc_error' => null]);
+            GenerateLaporanHarianJob::dispatch($harian);
+
+            $this->loadAvailableLaporanHarian();
+            $this->notifySuccess('Proses generate dokumen "'.$harian->judul.'" dimulai.');
+        } catch (\Exception $e) {
+            Log::error('Generate dokumen harian dari show mingguan gagal', [
+                'laporan_harian_id' => $laporanHarianId,
+                'error' => $e->getMessage(),
+            ]);
+            $this->notifyError('Gagal memulai proses generate dokumen. Silakan coba lagi.');
         }
     }
 

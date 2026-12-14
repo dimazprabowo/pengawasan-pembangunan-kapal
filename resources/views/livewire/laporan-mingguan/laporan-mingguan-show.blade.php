@@ -1,5 +1,5 @@
 <div
-    @if($laporan->isDocProcessing() || $laporan->isPdfProcessing())
+    @if($laporan->isDocProcessing() || $laporan->isPdfProcessing() || $this->hasProcessingHarianDocs())
         wire:poll.4s="refreshDocStatus"
     @endif
     @if($this->hasProcessingExternalFiles())
@@ -397,7 +397,7 @@
         <div class="p-5">
             <div class="space-y-2">
                 @foreach($availableLaporanHarian as $item)
-                    <div class="flex items-center gap-3 p-2 bg-gray-50 dark:bg-gray-700 rounded-lg">
+                    <div class="flex items-center gap-3 p-2 bg-gray-50 dark:bg-gray-700 rounded-lg" wire:key="agg-harian-{{ $item->id }}">
                         <div class="flex items-center justify-center w-5 h-5 bg-green-500 rounded-full flex-shrink-0">
                             <svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/>
@@ -410,6 +410,21 @@
                             </a>
                             <div class="text-xs text-gray-500 dark:text-gray-400">{{ $item->tanggal_laporan->format('d M Y') }}</div>
                         </div>
+                        @can('generateWord', $item)
+                            @if($item->isDocProcessing())
+                                <span class="inline-flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-gray-500 dark:text-gray-400 flex-shrink-0" title="Dokumen sedang digenerate">
+                                    <svg class="animate-spin w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+                                    </svg>
+                                    Memproses
+                                </span>
+                            @elseif(!$item->isDocCompleted())
+                                <x-loading-button wire:click="generateHarianDoc({{ $item->id }})" target="generateHarianDoc({{ $item->id }})" variant="primary" size="xs" loadingText="Proses" class="w-24 justify-center flex-shrink-0" title="Generate dokumen Word laporan harian ini">
+                                    Generate
+                                </x-loading-button>
+                            @endif
+                        @endcan
                     </div>
                 @endforeach
             </div>

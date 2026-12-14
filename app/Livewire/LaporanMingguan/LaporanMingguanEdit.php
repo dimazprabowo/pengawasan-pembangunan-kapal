@@ -275,7 +275,7 @@ class LaporanMingguanEdit extends Component
     protected function rules(): array
     {
         $maxMinggu = $this->hasPelaksanaan
-            ? app(KontrakPeriodeService::class)->getTotalMinggu($this->dataKapal)
+            ? app(KontrakPeriodeService::class)->getTotalMingguAkhir($this->dataKapal)
             : 1000;
 
         return [

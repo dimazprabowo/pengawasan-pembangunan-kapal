@@ -2,7 +2,7 @@
     @if($this->hasProcessingExternalFiles())
         wire:poll.4s="refreshExternalFileStatus"
     @endif
-    @if($laporan->isDocProcessing() || $laporan->isPdfProcessing())
+    @if($laporan->isDocProcessing() || $laporan->isPdfProcessing() || $hasProcessingMingguanDocs)
         wire:poll.4s="refreshDocStatus"
     @endif
 >
@@ -362,7 +362,7 @@
         <div class="px-5 py-3 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
             <div class="flex items-center gap-2">
                 <svg class="w-5 h-5 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                 </svg>
                 <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300">Lembar Pengesahan</h3>
             </div>
@@ -466,7 +466,7 @@
                                 <span wire:loading.remove wire:target="pengesahanFile" class="block text-xs text-gray-500 dark:text-gray-400">Klik atau seret file lain untuk mengganti</span>
                                 <span wire:loading wire:target="pengesahanFile" class="block text-xs text-blue-600 dark:text-blue-400">Mengunggah file...</span>
                             @else
-                                <span wire:loading.remove wire:target="pengesahanFile" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Seret &amp; letakkan PDF di sini, atau <span class="text-blue-600 dark:text-blue-400">pilih file</span></span>
+                                <span wire:loading.remove wire:target="pengesahanFile" class="block text-sm font-medium text-gray-500 dark:text-gray-400">Seret &amp; letakkan PDF di sini, atau <span class="text-blue-600 dark:text-blue-400">pilih file</span></span>
                                 <span wire:loading.remove wire:target="pengesahanFile" class="block text-xs text-gray-400 dark:text-gray-500">Hanya PDF · maks {{ format_number_id(get_max_upload_size() / 1024, 0) }} MB</span>
                                 <span wire:loading wire:target="pengesahanFile" class="block text-sm text-blue-600 dark:text-blue-400">Mengunggah file...</span>
                             @endif
@@ -506,7 +506,7 @@
             @else
                 <div class="space-y-2">
                     @foreach($laporanMingguanBulan as $mingguan)
-                        <div class="flex items-center gap-3 p-2 bg-gray-50 dark:bg-gray-700 rounded-lg">
+                        <div class="flex items-center gap-3 p-2 bg-gray-50 dark:bg-gray-700 rounded-lg" wire:key="bulan-mingguan-{{ $mingguan->id }}">
                             <div class="flex items-center justify-center w-8 h-8 bg-purple-100 dark:bg-purple-900/40 rounded-lg flex-shrink-0">
                                 <span class="text-xs font-bold text-purple-700 dark:text-purple-300">M{{ $mingguan->minggu_ke }}</span>
                             </div>
@@ -528,6 +528,21 @@
                                     +{{ format_number_id((float) $mingguan->total_progress, 2) }}%
                                 </span>
                             @endif
+                            @can('generateWord', $mingguan)
+                                @if($mingguan->isDocProcessing())
+                                    <span class="inline-flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-gray-500 dark:text-gray-400 flex-shrink-0" title="Dokumen sedang digenerate">
+                                        <svg class="animate-spin w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+                                        </svg>
+                                        Memproses
+                                    </span>
+                                @elseif(!$mingguan->isDocCompleted())
+                                    <x-loading-button wire:click="generateMingguanDoc({{ $mingguan->id }})" target="generateMingguanDoc({{ $mingguan->id }})" variant="primary" size="xs" loadingText="Proses" class="w-24 justify-center flex-shrink-0" title="Generate dokumen Word laporan mingguan ini">
+                                        Generate
+                                    </x-loading-button>
+                                @endif
+                            @endcan
                         </div>
                     @endforeach
                 </div>

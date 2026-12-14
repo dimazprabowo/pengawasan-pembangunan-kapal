@@ -355,6 +355,7 @@ class KurvaSService
         if ($workGroups->isEmpty()) {
             return [
                 'labels' => [],
+                'minggu' => [],
                 'rencana' => [],
                 'rencana_adendum' => [],
                 'aktual' => [],
@@ -404,6 +405,7 @@ class KurvaSService
         if (empty($allWeeks)) {
             return [
                 'labels' => [],
+                'minggu' => [],
                 'rencana' => [],
                 'rencana_adendum' => [],
                 'aktual' => [],
@@ -494,6 +496,7 @@ class KurvaSService
 
         return [
             'labels' => $labels,
+            'minggu' => array_values($allWeeks),
             'rencana' => $rencanaKum,
             'rencana_adendum' => $rencanaAdendumKum,
             'aktual' => $aktualKum,

@@ -151,6 +151,33 @@ final class WordStyleService
             $xml = (string) preg_replace('/<c:overlap val="100"\/>/', '', $xml);
         }
 
+        // Titik bernilai kosong (null -> <c:v/>) di literal nilai dibaca Word
+        // sebagai 0, bukan gap — buang seluruh <c:pt>-nya. idx per-pt menjaga
+        // kesejajaran dengan kategori; ptCount dikoreksi ulang. Hanya seri
+        // nilai (val/yVal numLit): kategori (cat/xVal strLit) tidak disentuh.
+        $xml = (string) preg_replace_callback(
+            '/<c:(val|yVal)><c:numLit>.*?<\/c:numLit><\/c:\1>/s',
+            function ($m) {
+                $block = (string) preg_replace(
+                    '/<c:pt idx="\d+"><c:v\s*\/><\/c:pt>|<c:pt idx="\d+"><c:v><\/c:v><\/c:pt>/',
+                    '',
+                    $m[0]
+                );
+                $count = substr_count($block, '<c:pt idx=');
+
+                return (string) preg_replace(
+                    '/<c:ptCount val="\d+"\/>/',
+                    '<c:ptCount val="'.$count.'"/>',
+                    $block,
+                    1
+                );
+            },
+            $xml
+        );
+
+        // Cadangan untuk nilai kosong di numRef/kelak — eksplisit gap.
+        $xml = str_replace('</c:plotArea>', '</c:plotArea><c:dispBlanksAs val="gap"/>', $xml);
+
         // Legend tanpa c:overlay diperlakukan Word sebagai overlay (melayang di
         // atas label axis) — pasang eksplisit overlay=0 agar legend bawah
         // menempati area sendiri di bawah label kategori.

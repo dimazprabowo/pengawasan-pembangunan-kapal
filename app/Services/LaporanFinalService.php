@@ -142,57 +142,113 @@ class LaporanFinalService
     }
 
     /**
-     * Progress kumulatif per minggu konstruksi, dirata-rata antar kapal.
-     * Kapal yang minggunya sudah lewat horizon datanya ikut membawa
-     * nilai kumulatif terakhir (forward-fill) agar rata-rata folder
-     * tetap mewakili posisi akhir kapal tersebut; minggu sebelum
-     * data pertamanya tidak dihitung.
+     * Kurva-S folder: rata-rata antar kapal per minggu konstruksi, bersumber
+     * dari KurvaSService::getChartData — data yang SAMA dengan grafik dashboard
+     * & tab Kurva-S laporan mingguan (horizon kontrak + adendum penuh, bukan
+     * hanya minggu yang sudah ada laporannya).
+     *  - Rencana kontrak: rata-rata; nilai final dibawa setelah kontrak kapal
+     *    selesai; seri berhenti setelah kontrak SEMUA kapal selesai.
+     *  - Rencana adendum: berpangkal di AKHIR REALISASI pada minggu kontrak
+     *    terakhir (pola per kapal: basis adendum = progress real sebelum
+     *    adendum), lalu naik sebesar rata-rata kenaikan rencana tiap kapal
+     *    (kapal tanpa adendum/kontrak selesai = 0). Titik awalnya selalu
+     *    tepat di ujung garis realisasi folder.
+     *  - Realisasi: hanya kapal yang sudah mulai melapor; setelah laporan
+     *    terakhirnya dibawa nilai terakhir (kenaikan 0); null setelah laporan
+     *    terakhir seluruh kapal (tidak diproyeksikan).
+     * cumulative_plan = rencana yang berlaku (kontrak, lalu adendum) untuk
+     * tabel & deviasi — selaras deviasi dashboard.
      *
-     * @return Collection<int, array{minggu_ke: int, week_actual: float, cumulative_plan: float, cumulative_actual: float, cumulative_deviation: float}>
+     * @return Collection<int, array{minggu_ke: int, week_actual: ?float, cumulative_plan: float, cumulative_actual: ?float, cumulative_deviation: ?float, cumulative_plan_contract: ?float, cumulative_plan_adendum: ?float}>
      */
     public function weeklyProgress(ProyekFolder $folder): Collection
     {
-        $histories = [];
-        $maxWeek = 0;
+        $kapals = [];
         foreach ($this->dataKapals($folder) as $dk) {
-            $entries = collect($this->kurvaSService->getProgressHistory($dk))
-                ->sortBy('minggu_ke')->keyBy('minggu_ke');
-            if ($entries->isNotEmpty()) {
-                $histories[] = $entries;
-                $maxWeek = max($maxWeek, (int) $entries->keys()->max());
-            }
-        }
-
-        $rows = collect();
-        for ($week = 1; $week <= $maxWeek; $week++) {
-            $samples = collect();
-            foreach ($histories as $entries) {
-                $entry = $entries->get($week);
-                if (! $entry && $entries->keys()->max() < $week) {
-                    // Forward-fill: kapal ini sudah melewati horizon datanya.
-                    $entry = $entries->last() + ['week_actual' => 0];
-                }
-                if ($entry && $week >= $entries->keys()->min()) {
-                    $samples->push($entry);
-                }
-            }
-            if ($samples->isEmpty()) {
+            $chart = $this->kurvaSService->getChartData($dk);
+            if (empty($chart['minggu'])) {
                 continue;
             }
-            $plan = round($samples->avg('cumulative_plan'), 2);
-            $actual = round($samples->avg('cumulative_actual'), 2);
-            // Kolom split kontrak vs adendum (seri terpisah di grafik Word —
-            // tidak disambung); null bila tidak ada sampel minggu itu.
-            $planContract = $samples->pluck('cumulative_plan_contract')->filter(fn ($v) => $v !== null);
-            $planAdendum = $samples->pluck('cumulative_plan_adendum')->filter(fn ($v) => $v !== null);
+            $weeks = [];
+            foreach ($chart['minggu'] as $i => $week) {
+                $weeks[$week] = [
+                    'contract' => $chart['rencana'][$i],
+                    'adendum' => $chart['rencana_adendum'][$i],
+                    'actual' => $chart['aktual'][$i],
+                ];
+            }
+            $actualWeeks = array_keys(array_filter($weeks, fn ($w) => $w['actual'] !== null));
+            $kapals[] = [
+                'weeks' => $weeks,
+                'adendum_from' => $chart['adendum_from'],
+                'contract_end' => max(array_keys(array_filter($weeks, fn ($w) => $w['contract'] !== null)) ?: [0]),
+                'first_actual' => $actualWeeks ? min($actualWeeks) : null,
+                'last_actual' => $actualWeeks ? max($actualWeeks) : null,
+            ];
+        }
+
+        if ($kapals === []) {
+            return collect();
+        }
+
+        $maxWeek = max(array_map(fn ($k) => max(array_keys($k['weeks'])), $kapals));
+        $contractEnd = max(array_column($kapals, 'contract_end'));
+        $lastActual = max(array_map(fn ($k) => $k['last_actual'] ?? 0, $kapals));
+        $adendumFroms = array_filter(array_column($kapals, 'adendum_from'));
+        $adendumStart = $adendumFroms ? min($adendumFroms) - 1 : null;
+
+        $state = array_fill(0, count($kapals), ['contract' => 0.0, 'adendum' => null, 'actual' => null]);
+        $adendumLevel = null;
+        $rows = collect();
+        for ($week = 1; $week <= $maxWeek; $week++) {
+            $contract = $actual = $increment = $planIncrement = [];
+            foreach ($kapals as $i => $k) {
+                $w = $k['weeks'][$week] ?? null;
+                $s = &$state[$i];
+                $prevContract = $s['contract'];
+                $prevAdendum = $s['adendum'];
+                if ($w !== null) {
+                    $s['contract'] = $w['contract'] ?? $s['contract'];
+                    $s['adendum'] = $w['adendum'] ?? $s['adendum'];
+                }
+                $contract[] = $s['contract'];
+
+                $started = $k['first_actual'] !== null && $week >= $k['first_actual'];
+                if ($started) {
+                    $prev = $s['actual'] ?? 0.0;
+                    $s['actual'] = $w['actual'] ?? $s['actual'];
+                    $actual[] = $s['actual'];
+                    $increment[] = $s['actual'] - $prev;
+                    // Kenaikan rencana yang berlaku minggu ini (adendum: dari
+                    // pangkalnya; kontrak selesai/tanpa adendum: 0).
+                    $planIncrement[] = ($k['adendum_from'] !== null && $week >= $k['adendum_from'])
+                        ? $s['adendum'] - ($prevAdendum ?? $s['adendum'])
+                        : $s['contract'] - $prevContract;
+                }
+                unset($s);
+            }
+
+            $hasActual = $actual !== [] && $week <= $lastActual;
+            $act = $hasActual ? round(array_sum($actual) / count($actual), 2) : null;
+            $planContract = round(array_sum($contract) / count($contract), 2);
+
+            if ($adendumStart !== null && $week === $adendumStart) {
+                // Pangkal adendum = ujung realisasi folder di minggu kontrak terakhir.
+                $adendumLevel = $actual !== [] ? array_sum($actual) / count($actual) : 0.0;
+            } elseif ($adendumLevel !== null && $planIncrement !== []) {
+                $adendumLevel += array_sum($planIncrement) / count($planIncrement);
+            }
+            $planAdendum = $adendumLevel !== null ? round($adendumLevel, 2) : null;
+            $plan = ($adendumStart !== null && $week > $adendumStart) ? $planAdendum : $planContract;
+
             $rows->push([
                 'minggu_ke' => $week,
-                'week_actual' => round($samples->avg('week_actual'), 2),
+                'week_actual' => $hasActual ? round(array_sum($increment) / count($increment), 2) : null,
                 'cumulative_plan' => $plan,
-                'cumulative_actual' => $actual,
-                'cumulative_deviation' => round($actual - $plan, 2),
-                'cumulative_plan_contract' => $planContract->isNotEmpty() ? round($planContract->avg(), 2) : null,
-                'cumulative_plan_adendum' => $planAdendum->isNotEmpty() ? round($planAdendum->avg(), 2) : null,
+                'cumulative_actual' => $act,
+                'cumulative_deviation' => $act !== null ? round($act - $plan, 2) : null,
+                'cumulative_plan_contract' => $week <= $contractEnd ? $planContract : null,
+                'cumulative_plan_adendum' => $planAdendum,
             ]);
         }
 
