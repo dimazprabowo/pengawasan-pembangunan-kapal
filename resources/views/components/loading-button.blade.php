@@ -12,6 +12,7 @@
 @php
     $variants = [
         'primary'   => 'bg-blue-600 hover:bg-blue-700 text-white focus-visible:ring-blue-500',
+        'dark'      => 'bg-gray-800 hover:bg-gray-700 dark:bg-gray-200 dark:hover:bg-white focus:bg-gray-700 dark:focus:bg-white active:bg-gray-900 dark:active:bg-gray-300 text-white dark:text-gray-800 border border-transparent !px-4 !rounded-md !font-semibold !text-xs uppercase tracking-widest focus-visible:ring-indigo-500',
         'soft-primary' => 'bg-blue-50 hover:bg-blue-100 text-blue-600 hover:text-blue-700 dark:bg-blue-900/20 dark:hover:bg-blue-900/30 dark:text-blue-400 dark:hover:text-blue-300 focus-visible:ring-blue-500',
         'success'   => 'bg-emerald-600 hover:bg-emerald-700 text-white focus-visible:ring-emerald-500',
         'danger'    => 'bg-red-600 hover:bg-red-700 text-white focus-visible:ring-red-500',

@@ -8,7 +8,21 @@ use Livewire\Component;
 
 class DeleteUserForm extends Component
 {
+    public bool $showModal = false;
+
     public string $password = '';
+
+    public function openModal(): void
+    {
+        $this->reset(['password']);
+        $this->resetValidation();
+        $this->showModal = true;
+    }
+
+    public function closeModal(): void
+    {
+        $this->showModal = false;
+    }
 
     /**
      * Delete the currently authenticated user.
@@ -18,6 +32,8 @@ class DeleteUserForm extends Component
         $this->validate([
             'password' => ['required', 'string', 'current_password'],
         ]);
+
+        $this->closeModal();
 
         tap(Auth::user(), $logout(...))->delete();
 
