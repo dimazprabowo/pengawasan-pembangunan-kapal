@@ -86,8 +86,12 @@ services:
         networks:
             - simpro26_net
 
+    # MinIO no longer serves its official images (quay.io/minio/*, minio/* on
+    # Docker Hub) to anonymous pulls: they fail with "unauthorized". pgsty/minio
+    # is a community build of the same server, drop-in compatible, and it ships
+    # `mc` plus /bin/sh, so minio-init below reuses it instead of a client image.
     minio:
-        image: 'quay.io/minio/minio:latest'
+        image: 'pgsty/minio:RELEASE.2026-08-04T00-00-00Z'
         container_name: simpro26_minio
         ports:
             - '${MINIO_API_PORT_EXPOSED}:9000'
@@ -108,7 +112,7 @@ services:
     # One-shot: creates the app bucket on a fresh MinIO volume, then exits.
     # Idempotent (--ignore-existing), so it is safe on every `up`.
     minio-init:
-        image: 'quay.io/minio/mc:latest'
+        image: 'pgsty/minio:RELEASE.2026-08-04T00-00-00Z'
         container_name: simpro26_minio_init
         depends_on:
             minio:
