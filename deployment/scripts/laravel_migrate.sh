@@ -124,7 +124,7 @@ docker exec ${APP_CONTAINER} php artisan migrate --force
 # docker exec ${APP_CONTAINER} php artisan db:seed --class=SeederClass --force
 
 echo "\n rebuild caches"
-docker exec ${APP_CONTAINER} php artisan key:generate
+docker exec ${APP_CONTAINER} php artisan key:generate --force
 docker exec ${APP_CONTAINER} php artisan optimize:clear
 docker exec ${APP_CONTAINER} php artisan config:cache
 docker exec ${APP_CONTAINER} php artisan event:cache
