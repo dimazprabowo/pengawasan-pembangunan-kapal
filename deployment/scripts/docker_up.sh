@@ -5,7 +5,7 @@
 
 set -e
 
-APP_CONTAINER="laravelkit26_app"
+APP_CONTAINER="simpro26_app"
 
 cd /home/administrator/${CI_PROJECT_NAME} || exit 1
 

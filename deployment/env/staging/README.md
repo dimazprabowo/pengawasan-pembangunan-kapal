@@ -129,44 +129,19 @@ instruksi ini, bukan melanjutkan deploy dengan environment yang usang.
 
 ---
 
-## Postgres: container atau server terpusat
+## Postgres
 
-Postgres di stack ini opsional. Satu nilai di `.env` mengatur keduanya — Docker
-Compose membaca `COMPOSE_PROFILES` dari `.env` itu sendiri, jadi tidak ada tombol
-kedua yang harus disamakan.
-
-**Pakai container (default):**
+Postgres selalu berjalan sebagai container `simpro26_postgres` di stack ini (tanpa
+compose profile). `.env` cukup memakai:
 
 ```
-COMPOSE_PROFILES=postgres
 DB_HOST=postgres
 DB_PORT=5432
 ```
 
-**Pindah ke server postgres terpusat:**
-
-```
-COMPOSE_PROFILES=
-DB_HOST=db.internal.bki.co.id
-DB_PORT=5432
-```
-
-Lalu jalankan `deploy:staging:rebuild`. Container postgres tidak akan dibuat, dan
-`deployment/scripts/postgres_container.sh` berubah jadi no-op — semua urusan
-readiness dan kepemilikan PGDATA hanya berlaku untuk container. Yang tetap jalan di
-dua mode adalah cek `php artisan db:show` dari dalam container app, lewat `.env`
-yang sama dengan yang dibaca aplikasi.
-
-Dua catatan:
-
-- Container postgres yang sudah terlanjur jalan **tidak** ikut terhapus oleh
-  `docker compose down` biasa setelah profilenya dimatikan (`--remove-orphans` juga
-  tidak menangkapnya). `app_delete.sh` karena itu memakai `docker compose
-  --profile '*' down`. `deploy:staging:rebuild`
-  hanya memakai `up --remove-orphans`, jadi setelah mematikan profile hentikan
-  container postgres lamanya sendiri (`docker stop laravelkit26_postgres`).
-- Tidak ada service yang boleh `depends_on: postgres`. Begitu profilenya mati,
-  compose menolak seluruh project dengan `depends_on undefined service "postgres"`.
+`deployment/scripts/postgres_container.sh` menunggu container siap dan memperbaiki
+kepemilikan PGDATA bila rusak; setelah itu `php artisan db:show` dijalankan dari
+dalam `simpro26_app` lewat `.env` yang sama dengan yang dibaca aplikasi.
 
 ---
 
