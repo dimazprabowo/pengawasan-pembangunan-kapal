@@ -4,15 +4,15 @@
 # - CI_PROJECT_NAME
 
 APP_DIR="/home/administrator/${CI_PROJECT_NAME}"
-APP_CONTAINER="laravelkit26_app"
-DB_CONTAINER="laravelkit26_postgres"
+APP_CONTAINER="simpro26_app"
+DB_CONTAINER="simpro26_postgres"
 
 echo "==================================================================="
 echo "                        CONTAINER CHECK                            "
 echo "==================================================================="
 
 echo "\n --- Project containers --- \n"
-docker ps -a --filter "name=laravelkit26_"
+docker ps -a --filter "name=simpro26_"
 
 echo "\n --- Postgres logs (last 50) --- \n"
 docker logs ${DB_CONTAINER} 2>&1 | tail -50 || echo "${DB_CONTAINER} not found"
@@ -21,7 +21,7 @@ echo "\n --- App logs (last 20) --- \n"
 docker logs ${APP_CONTAINER} 2>&1 | tail -20 || echo "${APP_CONTAINER} not found"
 
 echo "\n --- Networks --- \n"
-docker network ls | grep laravelkit26 || echo "No laravelkit26 network found"
+docker network ls | grep simpro26 || echo "No simpro26 network found"
 
 echo "\n --- Compose services --- \n"
 cd ${APP_DIR} || exit 1
@@ -36,7 +36,7 @@ docker exec ${APP_CONTAINER} curl -s -o /dev/null -w "GET /up -> HTTP %{http_cod
     || echo "nginx/php-fpm did not answer on :8000"
 
 echo "\n --- Memory (watch for steady growth between checks: a leak) --- \n"
-docker stats --no-stream --format "table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}" ${APP_CONTAINER} laravelkit26_queue laravelkit26_reverb 2>&1 \
+docker stats --no-stream --format "table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}" ${APP_CONTAINER} simpro26_queue simpro26_reverb 2>&1 \
     || echo "docker stats unavailable"
 
 echo "\n --- Database connectivity --- \n"

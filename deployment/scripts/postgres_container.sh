@@ -1,30 +1,20 @@
 #!/bin/bash
 
-# Everything that only makes sense when postgres runs as a container in THIS
-# stack. It is a no-op when the database lives somewhere else (a central
-# postgres server), so the deploy scripts can call it unconditionally.
-#
-# The switch is a single knob in .env:
-#
-#   COMPOSE_PROFILES=postgres   -> the container is part of the stack
-#   COMPOSE_PROFILES=           -> no container; DB_HOST points at a real server
-#
-# Docker Compose reads COMPOSE_PROFILES from the project .env itself, and the
-# postgres service in deployment/env/staging/docker-compose.yml carries
-# `profiles: ['postgres']`. One value therefore drives both compose and this
-# script — there is no second place to keep in sync.
+# Readiness check + PGDATA ownership repair for the postgres container of this
+# stack (service `postgres`, container simpro26_postgres). The container is always
+# part of the stack -- there is no compose profile switching it off.
 #
 # PARAMETERS:
 # - CI_PROJECT_NAME
 
 set -e
 
-DB_CONTAINER="laravelkit26_postgres"
+DB_CONTAINER="simpro26_postgres"
 
 cd /home/administrator/${CI_PROJECT_NAME} || exit 1
 
 if [ ! -f .env ]; then
-    echo "ERROR: .env is missing — cannot tell whether postgres is containerised."
+    echo "ERROR: .env is missing."
     exit 1
 fi
 
@@ -32,8 +22,6 @@ read_env() {
     grep -E "^[[:space:]]*$1=" .env | tail -1 | cut -d= -f2- | tr -d "\"'\r"
 }
 
-COMPOSE_PROFILES_VALUE=$(read_env COMPOSE_PROFILES)
-DB_HOST_NAME=$(read_env DB_HOST)
 DB_USER_NAME=$(read_env DB_USERNAME)
 DB_NAME=$(read_env DB_DATABASE)
 DB_USER_NAME=${DB_USER_NAME:-postgres}
@@ -43,19 +31,8 @@ echo "==================================================================="
 echo "||                     POSTGRES CONTAINER                        ||"
 echo "==================================================================="
 
-case ",${COMPOSE_PROFILES_VALUE}," in
-    *,postgres,*)
-        ;;
-    *)
-        echo "Disabled (COMPOSE_PROFILES has no 'postgres' entry)."
-        echo "The application will use DB_HOST=${DB_HOST_NAME:-<unset>} as an external server;"
-        echo "nothing here manages that host. Connectivity is still checked before migrating."
-        exit 0
-        ;;
-esac
-
 if [ -z "$(docker ps --format '{{.Names}}' | grep "^${DB_CONTAINER}$")" ]; then
-    echo "ERROR: profile 'postgres' is enabled but ${DB_CONTAINER} is not running."
+    echo "ERROR: ${DB_CONTAINER} is not running."
     docker compose ps 2>&1 || true
     docker logs --tail 50 ${DB_CONTAINER} 2>&1 || true
     exit 1

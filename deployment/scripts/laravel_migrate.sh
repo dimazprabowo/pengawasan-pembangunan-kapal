@@ -7,7 +7,7 @@
 
 set -e
 
-APP_CONTAINER="laravelkit26_app"
+APP_CONTAINER="simpro26_app"
 
 echo "==================================================================="
 echo "                            MIGRATE                                "
@@ -103,13 +103,11 @@ else
     exit 1
 fi
 
-# Anything specific to a containerised postgres lives in its own script and is a
-# no-op when the database is an external server (see COMPOSE_PROFILES in .env).
+# Postgres container readiness + PGDATA ownership repair.
 bash deployment/scripts/postgres_container.sh
 
 echo "\n verify the application can reach the database"
-# Mode-agnostic: this is the check that matters whether postgres is a container
-# next door or a central server — it runs from inside the app container, through
+# The check that matters: it runs from inside the app container, through
 # the same .env the application itself reads.
 if ! docker exec ${APP_CONTAINER} php artisan db:show --json > /dev/null 2>&1; then
     echo "==================================================================="

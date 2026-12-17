@@ -16,7 +16,7 @@
 # with "Failed to open stream: Permission denied" the moment Laravel requires it.
 #
 # Run inside the container as root:
-#   docker exec laravelkit26_app sh deployment/scripts/fix-perms.sh
+#   docker exec simpro26_app sh deployment/scripts/fix-perms.sh
 
 set -e
 

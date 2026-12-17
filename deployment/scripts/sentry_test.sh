@@ -3,7 +3,7 @@
 # PARAMETERS:
 # - CI_PROJECT_NAME
 
-APP_CONTAINER="laravelkit26_app"
+APP_CONTAINER="simpro26_app"
 
 echo "==================================================================="
 echo "                        BUGSINK / SENTRY TEST                      "
