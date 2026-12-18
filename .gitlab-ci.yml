@@ -1,104 +1,178 @@
-# ============================================================================
-# SIMPRO — GitLab CI/CD
-#
-# Pipeline: test -> build -> deploy (manual, hanya branch main)
-#
-#   test    : docker build --target test — menjalankan `php artisan test`
-#             DI DALAM image (SQLite :memory:, tidak butuh service eksternal).
-#   build   : build image produksi + push ke GitLab Container Registry.
-#   deploy  : SSH ke server, pull image, docker compose up -d.
-#
-# Variabel CI/CD yang WAJIB di-set (Settings -> CI/CD -> Variables):
-#   DEPLOY_HOST      — hostname/IP server produksi
-#   DEPLOY_USER      — user SSH untuk deploy
-#   DEPLOY_SSH_KEY   — private key SSH (masked/protected variable)
-#   DEPLOY_DIR       — path di server berisi docker-compose.yml + .env
-#   VITE_REVERB_HOST — host websocket yang diakses browser (di-bake ke asset)
-#   VITE_REVERB_PORT — port websocket publik (mis. 443 di balik TLS proxy)
-#   VITE_REVERB_SCHEME — ws scheme publik: ws / wss
-#
-# Runner butuh privileged docker:dind (atau runner dengan shell executor +
-# docker terpasang — sesuaikan tag runner kantor).
-# ============================================================================
-
-stages:
-  - test
-  - build
-  - deploy
+# CI/CD variables this pipeline expects (Settings > CI/CD > Variables):
+#   SSH_PRIVATE_KEY_STAGING, SSH_USER_STAGING, SSH_STAGING, token_pull
+#   STAGING_ENV_FILE - type File; the staging .env, delivered by *deliver_env.
+#   FLUX_USERNAME, FLUX_LICENSE_KEY - livewire/flux-pro is a paid package behind
+#   http-basic auth on composer.fluxui.dev; without these `composer install`
+#   fails with "HTTP 401 ... You must be using the interactive console".
+#   Mark them masked, and do NOT mark them protected unless `main` is protected.
 
 variables:
-  APP_IMAGE: "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
-  DOCKER_HOST: "tcp://docker:2375"
-  DOCKER_TLS_CERTDIR: ""
+  GIT_DEPTH: 0 # Disable shallow clone
+  SOPS_VERSION: "v3.8.1"
+  LOCAL_BIN: "$CI_PROJECT_DIR/bin"
 
-.docker-common: &docker-common
-  image: docker:latest
-  services:
-    - docker:dind
 
-# ----------------------------------------------------------------------------
-# TEST — semua stage image; kegagalan test menggagalkan build (output terlihat
-# di log `docker build`).
-# ----------------------------------------------------------------------------
-test:
-  <<: *docker-common
-  stage: test
-  script:
-    - docker build --target test -t simpro-test:$CI_COMMIT_SHORT_SHA .
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_COMMIT_BRANCH == "main"'
+# STAGING_ENV_FILE is a File-type variable, so $STAGING_ENV_FILE holds a path on
+# the runner, not the contents. Nothing on the server keeps a copy of .env, so it
+# has to be piped into place before any script that reads it. umask 077 keeps the
+# file at 0600; the deploy user is uid 1000, which is the `app` user php-fpm runs
+# as inside the container, so it stays readable there.
+.deliver_env: &deliver_env |
+  if [ ! -s "$STAGING_ENV_FILE" ]; then
+    echo "ERROR: STAGING_ENV_FILE resolved to nothing."
+    echo "  - Settings > CI/CD > Variables, its Type must be File (not Variable)."
+    echo "  - If it is marked Protected, this branch must be protected too,"
+    echo "    otherwise the variable is simply not exported to the job."
+    exit 1
+  fi
+  echo "Delivering .env to ${SSH_STAGING}..."
+  ssh -o StrictHostKeyChecking=no "${SSH_USER_STAGING}@${SSH_STAGING}" \
+    "umask 077 && cat > /home/administrator/${CI_PROJECT_NAME}/.env" < "$STAGING_ENV_FILE"
+  ssh -o StrictHostKeyChecking=no "${SSH_USER_STAGING}@${SSH_STAGING}" \
+    "echo \".env delivered: \$(wc -l < /home/administrator/${CI_PROJECT_NAME}/.env) lines, mode \$(stat -c '%a %U' /home/administrator/${CI_PROJECT_NAME}/.env)\""
 
-# ----------------------------------------------------------------------------
-# BUILD — image produksi -> GitLab Container Registry (tag sha + latest)
-# ----------------------------------------------------------------------------
-build:
-  <<: *docker-common
-  stage: build
-  needs: [test]
+stages:
+  - staging_containers
+  - staging_pull
+  - checker
+
+staging_rebuild:
+  stage: staging_containers
   before_script:
-    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-  script:
-    - >
-      docker build
-      --build-arg VITE_APP_NAME="$VITE_APP_NAME"
-      --build-arg VITE_REVERB_APP_KEY="$VITE_REVERB_APP_KEY"
-      --build-arg VITE_REVERB_HOST="$VITE_REVERB_HOST"
-      --build-arg VITE_REVERB_PORT="$VITE_REVERB_PORT"
-      --build-arg VITE_REVERB_SCHEME="$VITE_REVERB_SCHEME"
-      -t "$APP_IMAGE"
-      -t "$CI_REGISTRY_IMAGE:latest"
-      .
-    - docker push "$APP_IMAGE"
-    - docker push "$CI_REGISTRY_IMAGE:latest"
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
+    - 'which ssh-agent || ( apk update && apk add --no-cache openssh )'
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY_STAGING" | tr -d '\r' > ~/.ssh/id_rsa
+    - chmod 700 ~/.ssh/id_rsa
+    - eval "$(ssh-agent -s)"
+    - ssh-add ~/.ssh/id_rsa
+    - '[[ -f /.dockerenv ]] && echo -e "Host *\n\tStrictHostKeyChecking no\n\n" > ~/.ssh/config'
 
-# ----------------------------------------------------------------------------
-# DEPLOY — SSH ke server, pull image baru, restart compose. MANUAL trigger.
-# Server HARUS sudah punya $DEPLOY_DIR/docker-compose.yml + $DEPLOY_DIR/.env
-# (lihat DEPLOYMENT.md).
-# ----------------------------------------------------------------------------
-deploy:
-  stage: deploy
-  image: alpine:3.21
-  needs: [build]
+  script:
+    - ssh -o StrictHostKeyChecking=no "${SSH_USER_STAGING}@${SSH_STAGING}" "CI_PROJECT_NAME='$CI_PROJECT_NAME' bash -s" < deployment/scripts/app_delete.sh
+    - ssh -o StrictHostKeyChecking=no "${SSH_USER_STAGING}@${SSH_STAGING}" "CI_PROJECT_NAME='$CI_PROJECT_NAME' CI_PROJECT_PATH='$CI_PROJECT_PATH' token_pull='$token_pull' bash -s" < deployment/scripts/git_clone.sh
+    - *deliver_env
+    - ssh -o StrictHostKeyChecking=no "${SSH_USER_STAGING}@${SSH_STAGING}" "CI_PROJECT_NAME='$CI_PROJECT_NAME' CI_PROJECT_PATH='$CI_PROJECT_PATH' token_pull='$token_pull' FLUX_USERNAME='$FLUX_USERNAME' FLUX_LICENSE_KEY='$FLUX_LICENSE_KEY' bash -s" < deployment/env/staging/deploy_container.sh
   environment:
-    name: production
+    name: staging
+    url: "$APP_URL"
+  when: manual
+  only:
+    - main
+
+
+staging_deploy:
+  stage: staging_pull
   before_script:
-    - apk add --no-cache openssh-client
-    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
-    - echo "$DEPLOY_SSH_KEY" > ~/.ssh/id_rsa && chmod 600 ~/.ssh/id_rsa
-    - ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+    - 'which ssh-agent || ( apk update && apk add --no-cache openssh )'
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY_STAGING" | tr -d '\r' > ~/.ssh/id_rsa
+    - chmod 700 ~/.ssh/id_rsa
+    - eval "$(ssh-agent -s)"
+    - ssh-add ~/.ssh/id_rsa
+    - '[[ -f /.dockerenv ]] && echo -e "Host *\n\tStrictHostKeyChecking no\n\n" > ~/.ssh/config'
   script:
-    - >
-      ssh "$DEPLOY_USER@$DEPLOY_HOST" "
-        cd $DEPLOY_DIR &&
-        echo '$CI_REGISTRY_PASSWORD' | docker login -u '$CI_REGISTRY_USER' --password-stdin '$CI_REGISTRY' &&
-        APP_IMAGE='$APP_IMAGE' docker compose pull &&
-        APP_IMAGE='$APP_IMAGE' docker compose up -d --remove-orphans &&
-        docker image prune -f
+    - ssh -o StrictHostKeyChecking=no "${SSH_USER_STAGING}@${SSH_STAGING}" "CI_PROJECT_NAME='$CI_PROJECT_NAME' CI_PROJECT_PATH='$CI_PROJECT_PATH' token_pull='$token_pull' bash -s" < deployment/scripts/git_pull.sh
+    - *deliver_env
+    - ssh -o StrictHostKeyChecking=no "${SSH_USER_STAGING}@${SSH_STAGING}" "CI_PROJECT_NAME='$CI_PROJECT_NAME' CI_PROJECT_PATH='$CI_PROJECT_PATH' token_pull='$token_pull' FLUX_USERNAME='$FLUX_USERNAME' FLUX_LICENSE_KEY='$FLUX_LICENSE_KEY' bash -s" < deployment/env/staging/deploy_code.sh
+  environment:
+    name: staging
+    url: "$APP_URL"
+  only:
+    - main
+
+
+check_db_connection:
+  stage: checker
+  image: postgres:18-alpine
+  before_script:
+    - 'which ssh-agent || ( apk update && apk add --no-cache openssh )'
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY_STAGING" | tr -d '\r' > ~/.ssh/id_rsa
+    - chmod 700 ~/.ssh/id_rsa
+    - eval "$(ssh-agent -s)"
+    - ssh-add ~/.ssh/id_rsa
+    - '[[ -f /.dockerenv ]] && echo -e "Host *\n\tStrictHostKeyChecking no\n\n" > ~/.ssh/config'
+
+  script:
+    - ssh -o StrictHostKeyChecking=no "${SSH_USER_STAGING}@${SSH_STAGING}" "
+      echo '=== SIKOM26 Project Containers ===';
+      docker ps --filter 'label=com.docker.compose.project=sikom-2026' -a;
+      echo '=== Postgres Container Logs ===';
+      docker logs sikom26_postgres 2>&1 | tail -50;
+      echo '=== App Container Logs ===';
+      docker logs sikom26_app 2>&1 | tail -20;
+      echo '=== Running Containers ===';
+      docker ps;
+      echo '=== Docker Networks ===';
+      docker network ls | grep sikom;
+      echo '=== sikom26_net Details ===';
+      docker network inspect sikom-2026_sikom26_net 2>/dev/null || echo 'Network not found';
+      echo '=== Storage Directory ===';
+      ls -la /home/administrator/sikom-2026/storage/docker/ 2>/dev/null || echo 'Storage not found';
+      echo '=== Docker Compose Check ===';
+      cd /home/administrator/sikom-2026 && docker compose config 2>&1 | head -50 || echo 'Docker compose config failed';
       "
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-      when: manual
+  environment:
+    name: staging
+  when: manual
+  only:
+    - main
+
+check_routes:
+  stage: checker
+  before_script:
+    - 'which ssh-agent || ( apk update && apk add --no-cache openssh )'
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY_STAGING" | tr -d '\r' > ~/.ssh/id_rsa
+    - chmod 700 ~/.ssh/id_rsa
+    - eval "$(ssh-agent -s)"
+    - ssh-add ~/.ssh/id_rsa
+    - '[[ -f /.dockerenv ]] && echo -e "Host *\n\tStrictHostKeyChecking no\n\n" > ~/.ssh/config'
+  script:
+    - ssh -o StrictHostKeyChecking=no "${SSH_USER_STAGING}@${SSH_STAGING}" "CI_PROJECT_NAME='$CI_PROJECT_NAME' CI_PROJECT_PATH='$CI_PROJECT_PATH' token_pull='$token_pull' sh -s" < deployment/scripts/check_routes.sh
+  environment:
+    name: staging
+  when: manual
+  only:
+    - main
+
+
+staging_set_origin:
+  stage: checker
+  before_script:
+    - 'which ssh-agent || ( apk update && apk add --no-cache openssh )'
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY_STAGING" | tr -d '\r' > ~/.ssh/id_rsa
+    - chmod 700 ~/.ssh/id_rsa
+    - eval "$(ssh-agent -s)"
+    - ssh-add ~/.ssh/id_rsa
+    - '[[ -f /.dockerenv ]] && echo -e "Host *\n\tStrictHostKeyChecking no\n\n" > ~/.ssh/config'
+  script:
+    - ssh -o StrictHostKeyChecking=no "${SSH_USER_STAGING}@${SSH_STAGING}" "
+      cd /home/administrator/${CI_PROJECT_NAME};
+      git remote set-url origin "https://${token_pull}@gitlab.bki.co.id/${CI_PROJECT_PATH}.git";
+      "
+  environment:
+    name: staging
+  when: manual
+  only:
+    - main
+
+
+staging_bugsink_test:
+  stage: checker
+  before_script:
+    - 'which ssh-agent || ( apk update && apk add --no-cache openssh )'
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY_STAGING" | tr -d '\r' > ~/.ssh/id_rsa
+    - chmod 700 ~/.ssh/id_rsa
+    - eval "$(ssh-agent -s)"
+    - ssh-add ~/.ssh/id_rsa
+    - '[[ -f /.dockerenv ]] && echo -e "Host *\n\tStrictHostKeyChecking no\n\n" > ~/.ssh/config'
+  script:
+    - ssh -o StrictHostKeyChecking=no "${SSH_USER_STAGING}@${SSH_STAGING}" "CI_PROJECT_NAME='$CI_PROJECT_NAME' bash -s" < deployment/scripts/bugsink_test.sh
+  environment:
+    name: staging
+  when: manual
+  only:
+    - main
