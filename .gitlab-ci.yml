@@ -170,7 +170,7 @@ staging_bugsink_test:
     - ssh-add ~/.ssh/id_rsa
     - '[[ -f /.dockerenv ]] && echo -e "Host *\n\tStrictHostKeyChecking no\n\n" > ~/.ssh/config'
   script:
-    - ssh -o StrictHostKeyChecking=no "${SSH_USER_STAGING}@${SSH_STAGING}" "CI_PROJECT_NAME='$CI_PROJECT_NAME' bash -s" < deployment/scripts/bugsink_test.sh
+    - ssh -o StrictHostKeyChecking=no "${SSH_USER_STAGING}@${SSH_STAGING}" "CI_PROJECT_NAME='$CI_PROJECT_NAME' bash -s" < deployment/scripts/sentry_test.sh
   environment:
     name: staging
   when: manual
