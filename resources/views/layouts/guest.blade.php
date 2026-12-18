@@ -8,6 +8,9 @@
 
         <title>{{ $title ? $title . ' - ' . app_name() : app_name() }}</title>
 
+        <!-- Anti-FOUC: Apply dark mode instantly -->
+        <x-theme-init />
+
         <!-- Favicon -->
         <link rel="icon" type="image/webp" href="{{ asset('images/bki-main.webp') }}">
         <link rel="apple-touch-icon" href="{{ asset('images/bki-main.webp') }}">

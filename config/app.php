@@ -99,6 +99,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Default Theme
+    |--------------------------------------------------------------------------
+    |
+    | Tema awal untuk user yang belum pernah memilih (belum ada preferensi di
+    | localStorage): "light", "dark", atau "system" (ikut pengaturan OS).
+    | Pilihan user lewat tombol toggle tetap diutamakan.
+    |
+    */
+
+    'theme_default' => in_array(env('APP_THEME_DEFAULT', 'system'), ['light', 'dark', 'system'], true)
+        ? env('APP_THEME_DEFAULT', 'system')
+        : 'system',
+
+    /*
+    |--------------------------------------------------------------------------
     | Encryption Key
     |--------------------------------------------------------------------------
     |

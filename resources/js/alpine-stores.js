@@ -92,9 +92,8 @@ document.addEventListener('alpine:init', () => {
     }
 
     if (!Alpine.store('darkMode')) {
-        const stored = localStorage.getItem('darkMode');
         Alpine.store('darkMode', {
-            dark: stored === 'true' || (stored === null && window.matchMedia('(prefers-color-scheme: dark)').matches),
+            dark: resolveDarkMode(),
             toggle() {
                 this.dark = !this.dark;
                 localStorage.setItem('darkMode', this.dark);
@@ -364,11 +363,18 @@ document.addEventListener('alpine:init', () => {
 
 /**
  * Dark mode sync — keeps <html> class in sync with localStorage.
+ * Resolver shared with the anti-FOUC script (x-theme-init): user preference
+ * first, then APP_THEME_DEFAULT ("light"|"dark"|"system").
  */
+function resolveDarkMode() {
+    if (typeof window.resolveDarkMode === 'function') {
+        return window.resolveDarkMode();
+    }
+    return localStorage.getItem('darkMode') === 'true';
+}
+
 function syncDarkMode() {
-    const stored = localStorage.getItem('darkMode');
-    const dark = stored === 'true' || (stored === null && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    document.documentElement.classList.toggle('dark', dark);
+    document.documentElement.classList.toggle('dark', resolveDarkMode());
 }
 
 syncDarkMode();

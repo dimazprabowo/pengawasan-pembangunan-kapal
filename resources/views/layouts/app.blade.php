@@ -14,14 +14,7 @@
         <title>{{ $title }} - {{ app_name() }}</title>
 
         <!-- Anti-FOUC: Apply dark mode instantly -->
-        <script>
-            (function() {
-                var d = localStorage.getItem('darkMode');
-                if (d === 'true' || (d === null && matchMedia('(prefers-color-scheme: dark)').matches)) {
-                    document.documentElement.classList.add('dark');
-                }
-            })();
-        </script>
+        <x-theme-init />
 
         <!-- Favicon -->
         <link rel="icon" type="image/webp" href="{{ asset('images/bki-main.webp') }}">
